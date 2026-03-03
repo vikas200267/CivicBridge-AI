@@ -1,0 +1,18 @@
+# CivicBridge AI — Python Dependencies (Pinned Versions)
+# All versions pinned to specific releases for supply chain safety
+# Updated: 2026-03-01
+
+fastapi==0.115.6
+uvicorn==0.34.0
+pydantic==2.10.5
+boto3==1.36.14
+mangum==0.19.0
+httpx==0.28.1
+starlette==0.41.3
+
+# Testing
+pytest==8.3.4
+
+# Security scanning (CI only)
+# pip-audit==2.7.3
+# safety==3.2.14

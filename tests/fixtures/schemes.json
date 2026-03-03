@@ -1,0 +1,63 @@
+[
+  {
+    "schemeId": "SCH001",
+    "name": "National Merit Scholarship",
+    "description": "Scholarship for meritorious students from economically weaker sections",
+    "category": "scholarship",
+    "eligibilityCriteria": [
+      {"field": "income", "operator": "lt", "value": 250000, "required": true},
+      {"field": "age", "operator": "lt", "value": 25, "required": true},
+      {"field": "education", "operator": "in", "value": ["10th_pass", "12th_pass", "graduate"], "required": true},
+      {"field": "category", "operator": "in", "value": ["SC", "ST", "OBC", "EWS"], "required": false}
+    ],
+    "documents": [
+      {"type": "income_certificate", "required": true, "alternatives": ["ration_card"]},
+      {"type": "marksheet", "required": true, "alternatives": []}
+    ],
+    "applicationProcess": {
+      "portal": "https://scholarships.gov.in",
+      "deadline": "2026-06-30T23:59:59",
+      "steps": ["Register on portal", "Fill application form", "Upload documents", "Submit"]
+    }
+  },
+  {
+    "schemeId": "SCH002",
+    "name": "Skill India Training Program",
+    "description": "Free skill training for unemployed youth in rural areas",
+    "category": "skill",
+    "eligibilityCriteria": [
+      {"field": "age", "operator": "gt", "value": 17, "required": true},
+      {"field": "age", "operator": "lt", "value": 36, "required": true},
+      {"field": "employment", "operator": "eq", "value": "unemployed", "required": true},
+      {"field": "education", "operator": "in", "value": ["8th_pass", "10th_pass", "12th_pass"], "required": true}
+    ],
+    "documents": [
+      {"type": "aadhaar_card", "required": true, "alternatives": ["voter_id"]},
+      {"type": "education_certificate", "required": true, "alternatives": []}
+    ],
+    "applicationProcess": {
+      "portal": "https://skillindia.gov.in",
+      "deadline": "2026-12-31T23:59:59",
+      "steps": ["Visit nearest training center", "Fill registration form", "Submit documents"]
+    }
+  },
+  {
+    "schemeId": "SCH003",
+    "name": "Emergency Flood Relief Assistance",
+    "description": "Immediate financial aid for families affected by floods",
+    "category": "emergency",
+    "eligibilityCriteria": [
+      {"field": "state", "operator": "in", "value": ["Assam", "Bihar", "Kerala", "West Bengal"], "required": true},
+      {"field": "income", "operator": "lt", "value": 500000, "required": true}
+    ],
+    "documents": [
+      {"type": "aadhaar_card", "required": true, "alternatives": ["voter_id"]},
+      {"type": "damage_certificate", "required": false, "alternatives": ["photo_evidence"]}
+    ],
+    "applicationProcess": {
+      "portal": "https://ndrf.gov.in",
+      "deadline": "2026-12-31T23:59:59",
+      "steps": ["Contact local authority", "Fill relief form", "Submit with documents"]
+    }
+  }
+]

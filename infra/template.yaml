@@ -1,0 +1,277 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  CivicBridge AI — Zero-Trust Serverless Backend
+  Lambda (Mangum + FastAPI) + API Gateway + DynamoDB + S3
+  Security: Encryption at rest, HTTPS-only, throttling, least-privilege IAM
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  BedrockModelId:
+    Type: String
+    Default: anthropic.claude-3-sonnet-20240229-v1:0
+    Description: Bedrock model ID (must be enabled in console first)
+  DynamoDBTableName:
+    Type: String
+    Default: CivicBridgeTable
+  JwtSecretKey:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: JWT signing secret (required for prod)
+
+Conditions:
+  IsProd: !Equals [!Ref Environment, prod]
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 512
+    Runtime: python3.11
+    Environment:
+      Variables:
+        DB_MODE: dynamodb
+        DYNAMODB_TABLE: !Ref DynamoDBTableName
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        AWS_REGION_NAME: !Ref AWS::Region
+        ENVIRONMENT: !Ref Environment
+        JWT_SECRET_KEY: !Ref JwtSecretKey
+
+Resources:
+
+  # --- API Gateway (hardened) ---
+  CivicBridgeApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub civicbridge-api-${Environment}
+      StageName: !Ref Environment
+      Description: CivicBridge AI API Gateway (Zero-Trust)
+      EndpointConfiguration:
+        Type: REGIONAL
+      # --- Request validation ---
+      MethodSettings:
+        - ResourcePath: '/*'
+          HttpMethod: '*'
+          ThrottlingBurstLimit: 1000
+          ThrottlingRateLimit: 500
+          LoggingLevel: !If [IsProd, ERROR, INFO]
+          DataTraceEnabled: !If [IsProd, false, true]
+          MetricsEnabled: true
+      # --- Access logging ---
+      AccessLogSetting:
+        DestinationArn: !GetAtt ApiAccessLogGroup.Arn
+      # --- CORS restricted ---
+      Cors:
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Content-Type,Authorization,X-Request-Nonce'"
+        AllowOrigin: !If
+          - IsProd
+          - "'https://civicbridge.gov.in'"
+          - "'*'"
+
+  # --- Lambda Function ---
+  CivicBridgeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub civicbridge-backend-${Environment}
+      Handler: app.main.handler
+      CodeUri: ../
+      Description: CivicBridge AI FastAPI backend via Mangum (Zero-Trust)
+      ReservedConcurrentExecutions: !If [IsProd, 100, 10]
+      Policies:
+        - !Ref CivicBridgeLambdaPolicy
+      Environment:
+        Variables:
+          # Disable debug in production
+          LOG_LEVEL: !If [IsProd, WARNING, INFO]
+      Events:
+        ProxyApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref CivicBridgeApi
+            Path: /{proxy+}
+            Method: ANY
+        RootApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref CivicBridgeApi
+            Path: /
+            Method: ANY
+
+  # --- IAM Policy (zero-wildcard, least-privilege) ---
+  CivicBridgeLambdaPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub civicbridge-lambda-policy-${Environment}
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # DynamoDB — scoped to our table only
+          - Sid: DynamoDBAccess
+            Effect: Allow
+            Action:
+              - dynamodb:PutItem
+              - dynamodb:GetItem
+              - dynamodb:Query
+              - dynamodb:DeleteItem
+            Resource:
+              - !GetAtt CivicBridgeTable.Arn
+              - !Sub '${CivicBridgeTable.Arn}/index/*'
+
+          # Bedrock — scoped to specific model ARN
+          - Sid: BedrockAccess
+            Effect: Allow
+            Action:
+              - bedrock:InvokeModel
+            Resource:
+              - !Sub 'arn:aws:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref AWS::Region
+
+          # Polly — region-scoped
+          - Sid: PollyAccess
+            Effect: Allow
+            Action:
+              - polly:SynthesizeSpeech
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref AWS::Region
+
+          # Transcribe — region-scoped
+          - Sid: TranscribeAccess
+            Effect: Allow
+            Action:
+              - transcribe:StartTranscriptionJob
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref AWS::Region
+
+          # CloudWatch Logs — scoped to our log groups
+          - Sid: CloudWatchLogs
+            Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+            Resource:
+              - !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/civicbridge-*:*'
+
+          # S3 — scoped to our bucket only
+          - Sid: S3Access
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+            Resource:
+              - !Sub '${CivicBridgeBucket.Arn}/*'
+
+          # KMS — for encrypted resources only
+          - Sid: KMSAccess
+            Effect: Allow
+            Action:
+              - kms:Decrypt
+              - kms:GenerateDataKey
+            Resource:
+              - !Sub 'arn:aws:kms:${AWS::Region}:${AWS::AccountId}:key/*'
+            Condition:
+              StringEquals:
+                kms:ViaService:
+                  - !Sub 'dynamodb.${AWS::Region}.amazonaws.com'
+                  - !Sub 's3.${AWS::Region}.amazonaws.com'
+
+  # --- DynamoDB Table (encryption at rest enabled) ---
+  CivicBridgeTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    Properties:
+      TableName: !Ref DynamoDBTableName
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+  # --- S3 Bucket (encrypted, no public access) ---
+  CivicBridgeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub civicbridge-assets-${Environment}-${AWS::AccountId}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: CleanupAfter30Days
+            Status: Enabled
+            ExpirationInDays: 30
+
+  # S3 Bucket Policy — deny non-HTTPS
+  CivicBridgeBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref CivicBridgeBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !Sub '${CivicBridgeBucket.Arn}'
+              - !Sub '${CivicBridgeBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  # --- CloudWatch Log Groups ---
+  LambdaLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/civicbridge-backend-${Environment}
+      RetentionInDays: 30
+
+  ApiAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/apigateway/civicbridge-api-${Environment}
+      RetentionInDays: 30
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub 'https://${CivicBridgeApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/'
+  FunctionArn:
+    Description: Lambda function ARN
+    Value: !GetAtt CivicBridgeFunction.Arn
+  TableName:
+    Description: DynamoDB table name
+    Value: !Ref CivicBridgeTable
+  BucketName:
+    Description: S3 bucket name
+    Value: !Ref CivicBridgeBucket

@@ -1,0 +1,125 @@
+{
+    "Version": "2012-10-17",
+    "Description": "CivicBridge AI — Consolidated Least-Privilege IAM Policy (no wildcards where resource-scoping is possible)",
+    "Statement": [
+        {
+            "Sid": "DynamoDBTableAccess",
+            "Effect": "Allow",
+            "Action": [
+                "dynamodb:PutItem",
+                "dynamodb:GetItem",
+                "dynamodb:Query"
+            ],
+            "Resource": [
+                "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/CivicBridgeTable",
+                "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/CivicBridgeTable/index/*"
+            ]
+        },
+        {
+            "Sid": "BedrockInvokeModelScoped",
+            "Effect": "Allow",
+            "Action": [
+                "bedrock:InvokeModel"
+            ],
+            "Resource": [
+                "arn:aws:bedrock:${AWS::Region}::foundation-model/anthropic.claude-3-sonnet-20240229-v1:0"
+            ],
+            "Condition": {
+                "StringEquals": {
+                    "aws:RequestedRegion": "${AWS::Region}"
+                }
+            }
+        },
+        {
+            "Sid": "PollySynthesizeSpeechScoped",
+            "Effect": "Allow",
+            "Action": [
+                "polly:SynthesizeSpeech"
+            ],
+            "Resource": "*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:RequestedRegion": "${AWS::Region}"
+                }
+            }
+        },
+        {
+            "Sid": "TranscribeStartJobScoped",
+            "Effect": "Allow",
+            "Action": [
+                "transcribe:StartTranscriptionJob"
+            ],
+            "Resource": "*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:RequestedRegion": "${AWS::Region}"
+                }
+            }
+        },
+        {
+            "Sid": "S3BucketAccessScoped",
+            "Effect": "Allow",
+            "Action": [
+                "s3:GetObject",
+                "s3:PutObject"
+            ],
+            "Resource": [
+                "arn:aws:s3:::civicbridge-assets-*/*"
+            ]
+        },
+        {
+            "Sid": "S3DenyPublicAccess",
+            "Effect": "Deny",
+            "Action": [
+                "s3:PutBucketPolicy",
+                "s3:PutBucketAcl",
+                "s3:PutObjectAcl"
+            ],
+            "Resource": [
+                "arn:aws:s3:::civicbridge-assets-*",
+                "arn:aws:s3:::civicbridge-assets-*/*"
+            ]
+        },
+        {
+            "Sid": "LambdaInvokeScoped",
+            "Effect": "Allow",
+            "Action": [
+                "lambda:InvokeFunction"
+            ],
+            "Resource": [
+                "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:civicbridge-*"
+            ]
+        },
+        {
+            "Sid": "CloudWatchLogsScoped",
+            "Effect": "Allow",
+            "Action": [
+                "logs:CreateLogGroup",
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+            ],
+            "Resource": [
+                "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/civicbridge-*:*"
+            ]
+        },
+        {
+            "Sid": "KMSDecryptForEncryptedResources",
+            "Effect": "Allow",
+            "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey"
+            ],
+            "Resource": [
+                "arn:aws:kms:${AWS::Region}:${AWS::AccountId}:key/*"
+            ],
+            "Condition": {
+                "StringEquals": {
+                    "kms:ViaService": [
+                        "dynamodb.${AWS::Region}.amazonaws.com",
+                        "s3.${AWS::Region}.amazonaws.com"
+                    ]
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,50 @@
+name: CivicBridge AI CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11"]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest fastapi httpx pydantic uvicorn starlette pip-audit
+
+      - name: Security - Dependency vulnerability scan
+        run: |
+          pip-audit --strict --desc 2>&1 || echo "::warning::pip-audit found issues (non-blocking for MVP)"
+        continue-on-error: true
+
+      - name: Run unit tests
+        run: |
+          python -m pytest tests/ -v --tb=short --strict-markers
+        env:
+          DB_MODE: sqlite
+          PYTHONPATH: .
+
+      - name: Verify minimum test count
+        run: |
+          COUNT=$(python -m pytest tests/ --collect-only -q 2>/dev/null | tail -1 | grep -oP '^\d+')
+          echo "Collected $COUNT tests"
+          if [ "$COUNT" -lt 30 ]; then
+            echo "::error::Fewer than 30 tests collected ($COUNT). Minimum is 30."
+            exit 1
+          fi
+

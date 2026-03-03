@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CivicBridge AI — AI-powered civic access platform that simplifies government schemes for Indian citizens.">
+  <title>CivicBridge AI — Civic Access Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Mobile Menu Button -->
+  <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleSidebar()">☰</button>
+
+  <!-- ==================== LOGIN PAGE ==================== -->
+  <div id="loginPage" class="login-container">
+    <div class="login-card glass-card animate-fadeIn">
+      <div class="login-logo">🏛️ CivicBridge AI</div>
+      <p class="login-subtitle">AI-powered civic access for every citizen</p>
+
+      <div class="form-group">
+        <label for="loginUserId">User ID</label>
+        <input class="input" type="text" id="loginUserId" placeholder="e.g. citizen_001" value="demo_user">
+      </div>
+      <div class="form-group" style="margin-top: 16px;">
+        <label>Select Role</label>
+        <div class="role-select-group">
+          <div class="role-option active" data-role="citizen" onclick="selectRole(this)">👤 Citizen</div>
+          <div class="role-option" data-role="admin" onclick="selectRole(this)">🔑 Admin</div>
+          <div class="role-option" data-role="auditor" onclick="selectRole(this)">📋 Auditor</div>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block btn-lg" onclick="login()" id="loginBtn">
+        Sign In →
+      </button>
+      <p class="login-footer">Zero-Trust JWT Authentication • AES-256-GCM Encryption</p>
+    </div>
+  </div>
+
+  <!-- ==================== DASHBOARD ==================== -->
+  <div id="dashboardPage" class="dashboard hidden">
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-logo">🏛️ CivicBridge AI</div>
+      <div class="sidebar-nav">
+        <button class="nav-item active" data-page="home" onclick="navigate('home', this)">
+          <span class="nav-icon">🏠</span> Dashboard
+        </button>
+        <button class="nav-item" data-page="eligibility" onclick="navigate('eligibility', this)">
+          <span class="nav-icon">✅</span> Check Eligibility
+        </button>
+        <button class="nav-item" data-page="opportunities" onclick="navigate('opportunities', this)">
+          <span class="nav-icon">🔍</span> Find Opportunities
+        </button>
+        <button class="nav-item" data-page="apply" onclick="navigate('apply', this)">
+          <span class="nav-icon">📝</span> Apply for Scheme
+        </button>
+        <button class="nav-item" data-page="tracker" onclick="navigate('tracker', this)">
+          <span class="nav-icon">📊</span> Application Tracker
+        </button>
+        <button class="nav-item" data-page="translator" onclick="navigate('translator', this)">
+          <span class="nav-icon">📖</span> Policy Translator
+        </button>
+        <button class="nav-item" data-page="crisis" onclick="navigate('crisis', this)" id="crisisNavItem">
+          <span class="nav-icon">🚨</span> Crisis Mode
+        </button>
+      </div>
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <div class="user-avatar" id="userAvatar">D</div>
+          <div class="user-details">
+            <div class="user-name" id="userName">demo_user</div>
+            <div class="user-role" id="userRoleBadge">citizen</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-block btn-sm" style="margin-top: 8px;" onclick="logout()">
+          ⏻ Sign Out
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+
+      <!-- ===== HOME ===== -->
+      <section id="page-home" class="page-section animate-slideUp">
+        <div class="page-header">
+          <h1>Welcome back, <span id="welcomeName">User</span> 👋</h1>
+          <p>Your AI-powered gateway to government schemes and services</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card glass-card">
+            <div class="stat-icon blue">📋</div>
+            <div>
+              <div class="stat-value" id="statSchemes">3</div>
+              <div class="stat-label">Available Schemes</div>
+            </div>
+          </div>
+          <div class="stat-card glass-card">
+            <div class="stat-icon green">✅</div>
+            <div>
+              <div class="stat-value" id="statEligible">—</div>
+              <div class="stat-label">You're Eligible For</div>
+            </div>
+          </div>
+          <div class="stat-card glass-card">
+            <div class="stat-icon purple">📝</div>
+            <div>
+              <div class="stat-value" id="statApps">0</div>
+              <div class="stat-label">Your Applications</div>
+            </div>
+          </div>
+          <div class="stat-card glass-card">
+            <div class="stat-icon amber">🔒</div>
+            <div>
+              <div class="stat-value">ZT</div>
+              <div class="stat-label">Zero-Trust Security</div>
+            </div>
+          </div>
+        </div>
+
+        <h2 style="margin-bottom: 16px;">Government Schemes</h2>
+        <div class="schemes-grid" id="schemesGrid">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- ===== ELIGIBILITY ===== -->
+      <section id="page-eligibility" class="page-section hidden animate-slideUp">
+        <div class="page-header">
+          <h1>✅ Check Eligibility</h1>
+          <p>Enter your profile to check if you qualify for government schemes</p>
+        </div>
+
+        <div class="eligibility-form">
+          <div class="glass-card" style="padding: 24px;">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="ageInput">Age</label>
+                <input class="input" type="number" id="ageInput" placeholder="e.g. 22" min="0" max="150">
+              </div>
+              <div class="form-group">
+                <label for="incomeInput">Annual Income (₹)</label>
+                <input class="input" type="number" id="incomeInput" placeholder="e.g. 200000" min="0">
+              </div>
+              <div class="form-group">
+                <label for="educationInput">Education</label>
+                <select class="input" id="educationInput">
+                  <option value="">Select education level</option>
+                  <option value="8th_pass">8th Pass</option>
+                  <option value="10th_pass">10th Pass</option>
+                  <option value="12th_pass">12th Pass</option>
+                  <option value="graduate">Graduate</option>
+                  <option value="post_graduate">Post Graduate</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="stateInput">State</label>
+                <select class="input" id="stateInput">
+                  <option value="">Select state</option>
+                  <option value="Assam">Assam</option>
+                  <option value="Bihar">Bihar</option>
+                  <option value="Karnataka">Karnataka</option>
+                  <option value="Kerala">Kerala</option>
+                  <option value="Maharashtra">Maharashtra</option>
+                  <option value="Tamil Nadu">Tamil Nadu</option>
+                  <option value="West Bengal">West Bengal</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="employmentInput">Employment Status</label>
+                <select class="input" id="employmentInput">
+                  <option value="">Select status</option>
+                  <option value="employed">Employed</option>
+                  <option value="unemployed">Unemployed</option>
+                  <option value="self_employed">Self Employed</option>
+                  <option value="student">Student</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="schemeSelect">Scheme (optional)</label>
+                <select class="input" id="schemeSelect">
+                  <option value="">Check all schemes</option>
+                  <option value="SCH001">National Merit Scholarship</option>
+                  <option value="SCH002">Skill India Training</option>
+                  <option value="SCH003">Emergency Flood Relief</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-lg" style="margin-top: 20px;" onclick="checkEligibility()" id="checkEligBtn">
+              ✅ Check Eligibility
+            </button>
+          </div>
+
+          <div id="eligibilityResults" class="hidden"></div>
+        </div>
+      </section>
+
+      <!-- ===== OPPORTUNITIES ===== -->
+      <section id="page-opportunities" class="page-section hidden animate-slideUp">
+        <div class="page-header">
+          <h1>🔍 Find Opportunities</h1>
+          <p>Discover all schemes you qualify for — and the ones you're close to</p>
+        </div>
+
+        <div class="glass-card" style="padding: 24px; max-width: 680px;">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Age</label>
+              <input class="input" type="number" id="oppAge" placeholder="e.g. 22">
+            </div>
+            <div class="form-group">
+              <label>Annual Income (₹)</label>
+              <input class="input" type="number" id="oppIncome" placeholder="e.g. 200000">
+            </div>
+            <div class="form-group">
+              <label>Education</label>
+              <select class="input" id="oppEducation">
+                <option value="">Select</option>
+                <option value="8th_pass">8th Pass</option>
+                <option value="10th_pass">10th Pass</option>
+                <option value="12th_pass">12th Pass</option>
+                <option value="graduate">Graduate</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Employment</label>
+              <select class="input" id="oppEmployment">
+                <option value="">Select</option>
+                <option value="employed">Employed</option>
+                <option value="unemployed">Unemployed</option>
+                <option value="student">Student</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>State</label>
+              <select class="input" id="oppState">
+                <option value="">Select</option>
+                <option value="Assam">Assam</option>
+                <option value="Bihar">Bihar</option>
+                <option value="Karnataka">Karnataka</option>
+                <option value="Kerala">Kerala</option>
+                <option value="West Bengal">West Bengal</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-lg" style="margin-top: 20px;" onclick="findOpportunities()" id="oppBtn">
+            🔍 Find Opportunities
+          </button>
+        </div>
+        <div id="opportunityResults" class="hidden" style="max-width: 680px;"></div>
+      </section>
+
+      <!-- ===== APPLY ===== -->
+      <section id="page-apply" class="page-section hidden animate-slideUp">
+        <div class="page-header">
+          <h1>📝 Apply for Scheme</h1>
+          <p>Submit your application with consent</p>
+        </div>
+
+        <div class="glass-card" style="padding: 24px; max-width: 520px;">
+          <div class="form-group">
+            <label for="applyScheme">Select Scheme</label>
+            <select class="input" id="applyScheme">
+              <option value="SCH001">National Merit Scholarship</option>
+              <option value="SCH002">Skill India Training</option>
+              <option value="SCH003">Emergency Flood Relief</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-top: 16px;">
+            <label for="applyName">Full Name</label>
+            <input class="input" type="text" id="applyName" placeholder="Your full name">
+          </div>
+          <div class="form-group" style="margin-top: 16px;">
+            <label for="applyPhone">Phone Number</label>
+            <input class="input" type="tel" id="applyPhone" placeholder="10-digit mobile number">
+          </div>
+          <div style="margin-top: 16px; display: flex; align-items: flex-start; gap: 10px;">
+            <input type="checkbox" id="consentCheck" style="margin-top: 4px; accent-color: var(--accent-primary);">
+            <label for="consentCheck" style="font-size: 0.85rem; color: var(--text-secondary); cursor: pointer;">
+              I consent to the collection and processing of my personal data for this application, as per the Digital Personal Data Protection Act (DPDP Act). I understand my data will be encrypted and retained for 30 days.
+            </label>
+          </div>
+          <button class="btn btn-primary btn-lg btn-block" style="margin-top: 20px;" onclick="submitApplication()" id="applyBtn">
+            📝 Submit Application
+          </button>
+        </div>
+        <div id="applyResult" class="hidden" style="max-width: 520px;"></div>
+      </section>
+
+      <!-- ===== TRACKER ===== -->
+      <section id="page-tracker" class="page-section hidden animate-slideUp">
+        <div class="page-header">
+          <h1>📊 Application Tracker</h1>
+          <p>Track your application status and timeline</p>
+        </div>
+
+        <div class="glass-card" style="padding: 24px; max-width: 580px;">
+          <div class="form-group">
+            <label for="trackerId">Application ID</label>
+            <div class="flex gap-sm">
+              <input class="input" type="text" id="trackerId" placeholder="Enter your application ID">
+              <button class="btn btn-primary" onclick="trackApplication()" id="trackBtn">Track</button>
+            </div>
+          </div>
+        </div>
+        <div id="trackerResults" class="hidden" style="max-width: 580px;"></div>
+      </section>
+
+      <!-- ===== TRANSLATOR ===== -->
+      <section id="page-translator" class="page-section hidden animate-slideUp">
+        <div class="page-header">
+          <h1>📖 Policy Translator</h1>
+          <p>Simplify complex government policy text using AI</p>
+        </div>
+
+        <div class="translator-container">
+          <div class="translator-panel glass-card">
+            <h3>📄 Original Policy</h3>
+            <textarea class="input" id="policyInput" placeholder="Paste complex policy text here...">The Government of India, under Section 12(1)(c) of the Right of Children to Free and Compulsory Education Act, 2009, hereby mandates that all private unaided schools shall admit children belonging to economically weaker sections and disadvantaged groups to the extent of 25% of the strength of the class at the entry level. The reimbursement of fees shall be as prescribed by the appropriate government.</textarea>
+            <div style="margin-top: 12px;">
+              <label style="font-size: 0.8rem; color: var(--text-muted);">Target Language</label>
+              <select class="input" id="langSelect" style="margin-top: 4px;">
+                <option value="en">English (Simple)</option>
+                <option value="hi">Hindi</option>
+                <option value="ta">Tamil</option>
+                <option value="te">Telugu</option>
+                <option value="kn">Kannada</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-block" style="margin-top: 12px;" onclick="translatePolicy()" id="translateBtn">
+              📖 Simplify
+            </button>
+          </div>
+          <div class="translator-panel glass-card">
+            <h3>✨ Simplified Version</h3>
+            <div id="translatedOutput" style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.7;">
+              <div class="empty-state" style="padding: 40px 0;">
+                <div class="icon">📖</div>
+                <p>Click "Simplify" to translate the policy</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== CRISIS MODE ===== -->
+      <section id="page-crisis" class="page-section hidden animate-slideUp">
+        <div class="page-header">
+          <h1>🚨 Crisis Mode</h1>
+          <p>Activate emergency mode to prioritize welfare schemes for affected regions</p>
+        </div>
+
+        <div id="crisisStatus"></div>
+
+        <div class="glass-card" style="padding: 24px; max-width: 520px;" id="crisisForm">
+          <div class="form-group">
+            <label for="crisisRegion">Affected Region</label>
+            <select class="input" id="crisisRegion">
+              <option value="Assam">Assam</option>
+              <option value="Bihar">Bihar</option>
+              <option value="Kerala">Kerala</option>
+              <option value="West Bengal">West Bengal</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-top: 16px;">
+            <label for="crisisType">Crisis Type</label>
+            <select class="input" id="crisisType">
+              <option value="flood">Flood</option>
+              <option value="earthquake">Earthquake</option>
+              <option value="cyclone">Cyclone</option>
+              <option value="drought">Drought</option>
+            </select>
+          </div>
+          <button class="btn btn-danger btn-lg btn-block" style="margin-top: 20px;" onclick="activateCrisis()" id="crisisBtn">
+            🚨 Activate Crisis Mode
+          </button>
+        </div>
+        <div id="crisisResults" class="hidden" style="max-width: 520px;"></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
