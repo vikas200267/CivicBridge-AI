@@ -4,9 +4,16 @@ Security wrapper around LLMClient that enforces:
   - Prompt injection defense (input sanitization)
   - Content escaping for user-provided text
   - Strict max token limits
-  - Response JSON schema validation
+  - Response JSON schema validation (via schema_validator)
   - Safe logging (no PII or prompt content)
   - AI isolation: output is advisory only, never overrides deterministic decisions
+  - Gap detection reasoning (FR4.4)
+  - Crisis messaging generation (FR6)
+
+OPTIMIZATIONS:
+  - Response caching for frequently requested content
+  - Optimized prompt structure (minimal context)
+  - Latency monitoring
 """
 from __future__ import annotations
 
@@ -18,6 +25,11 @@ import time
 from typing import Any, Dict, List, Optional
 
 from app.infrastructure.ai.llm_client import LLMClient
+from app.infrastructure.ai.response_cache import ResponseCache
+from app.infrastructure.ai.schema_validator import (
+    build_fallback,
+    validate_response,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,22 +55,6 @@ INJECTION_PATTERNS = [
 # Maximum token limit enforced regardless of caller
 MAX_TOKEN_CEILING = 1000
 
-# JSON schemas for expected LLM responses
-RESPONSE_SCHEMAS = {
-    "eligibility_explanation": {
-        "required_keys": {"summary"},
-        "allowed_keys": {"summary", "missing_criteria", "actionable_steps"},
-    },
-    "policy_simplification": {
-        "required_keys": {"simplified_text"},
-        "allowed_keys": {"simplified_text", "key_points", "reading_level"},
-    },
-    "appeal_draft": {
-        "required_keys": {"appeal_draft"},
-        "allowed_keys": {"appeal_draft", "grounds", "recommended_action"},
-    },
-}
-
 
 def sanitize_user_content(text: str) -> str:
     """
@@ -83,45 +79,32 @@ def sanitize_user_content(text: str) -> str:
     return text
 
 
-def validate_response_schema(data: dict, schema_name: str) -> bool:
-    """
-    Validate LLM response against expected schema.
-    Returns True if valid, False otherwise.
-    """
-    schema = RESPONSE_SCHEMAS.get(schema_name)
-    if schema is None:
-        return True  # No schema defined — accept
-
-    # Check required keys
-    if not schema["required_keys"].issubset(data.keys()):
-        return False
-
-    return True
-
-
 class SecureLLMClient:
     """
-    Security wrapper around LLMClient with RAG integration.
+    Security wrapper around LLMClient with RAG integration and caching.
     Enforces Zero-Trust AI isolation:
     - All user content is sanitized before reaching the LLM
     - Token limits are enforced
-    - Responses are schema-validated
+    - Responses are schema-validated via schema_validator
     - AI output is advisory only
     - Retrieval-Augmented Generation grounds responses in scheme data
+    - Response caching reduces latency and costs
     """
 
     def __init__(
         self,
         llm_client: Optional[LLMClient] = None,
         retriever: Optional[Any] = None,
+        cache: Optional[ResponseCache] = None,
     ):
         self._llm = llm_client or LLMClient()
         self._retriever = retriever
-    
+        self._cache = cache or ResponseCache()
+
     def set_retriever(self, retriever: Any) -> None:
         """Set the retriever for RAG integration."""
         self._retriever = retriever
-    
+
     def _inject_context(
         self,
         base_prompt: str,
@@ -129,50 +112,52 @@ class SecureLLMClient:
         scheme_id: Optional[str] = None,
     ) -> tuple[str, Dict[str, Any]]:
         """
-        Inject retrieved context into prompt.
-        
+        Inject retrieved context into prompt (optimized for minimal tokens).
+
         Returns:
             (enhanced_prompt, retrieval_metadata)
         """
         if not self._retriever:
             logger.warning("No retriever configured - skipping RAG")
             return base_prompt, {}
-        
-        # Retrieve relevant chunks
+
+        # Retrieve relevant chunks (reduced to top_k=2 for performance)
         retrieval_result = self._retriever.retrieve(
             query=query,
-            top_k=3,
+            top_k=2,
             scheme_id=scheme_id,
         )
-        
+
         if not retrieval_result.chunks:
             logger.warning("No relevant chunks retrieved")
             return base_prompt, {}
-        
-        # Format context
-        context_str = retrieval_result.to_context_string()
-        
-        # Inject into prompt
+
+        # Format context (optimized structure)
+        context_parts = []
+        for chunk in retrieval_result.chunks:
+            # Only include essential fields
+            context_parts.append(chunk.get('text', ''))
+
+        context_str = "\n\n".join(context_parts)
+
+        # Inject into prompt (simplified structure)
         enhanced_prompt = (
-            f"SYSTEM: You are a civic policy assistant. "
-            f"Use ONLY the provided context to answer. "
-            f"Do not make up information.\n\n"
             f"CONTEXT:\n{context_str}\n\n"
-            f"USER QUERY:\n{base_prompt}"
+            f"QUERY:\n{base_prompt}"
         )
-        
+
         # Return metadata for explainability
         metadata = retrieval_result.to_dict()
-        
+
         logger.info(
             f"RAG: Injected {len(retrieval_result.chunks)} chunks "
             f"(confidence={metadata['confidence']})"
         )
-        
+
         return enhanced_prompt, metadata
 
     # ------------------------------------------------------------------
-    # Policy simplification (secured with RAG)
+    # 1. Policy simplification (secured with RAG and caching)
     # ------------------------------------------------------------------
 
     def simplify_policy(
@@ -181,7 +166,7 @@ class SecureLLMClient:
         target_language: str = "en",
         scheme_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Simplify policy text with prompt injection defense and RAG."""
+        """Simplify policy text with prompt injection defense, RAG, and caching."""
         start_time = time.time()
 
         # Sanitize user input
@@ -190,6 +175,7 @@ class SecureLLMClient:
 
         # Apply RAG if retriever available
         retrieval_metadata = {}
+        context_str = ""
         if self._retriever and scheme_id:
             enhanced_prompt, retrieval_metadata = self._inject_context(
                 base_prompt=safe_text,
@@ -197,6 +183,21 @@ class SecureLLMClient:
                 scheme_id=scheme_id,
             )
             safe_text = enhanced_prompt
+            context_str = json.dumps(retrieval_metadata)
+
+        # Check cache first
+        if self._cache and self._cache.should_cache("policy_simplifier"):
+            cached = self._cache.get(
+                feature="policy_simplifier",
+                prompt=safe_text,
+                context=context_str,
+            )
+            if cached:
+                elapsed = time.time() - start_time
+                logger.info(
+                    f"SecureLLM: simplify_policy (CACHED) in {elapsed:.2f}s"
+                )
+                return cached
 
         # Delegate to wrapped client
         result = self._llm.simplify_policy(safe_text, safe_lang)
@@ -207,14 +208,23 @@ class SecureLLMClient:
             result["confidence"] = retrieval_metadata.get("confidence", 0.0)
 
         # Validate response schema
-        if not validate_response_schema(result, "policy_simplification"):
-            logger.warning("LLM response failed schema validation for policy_simplification")
-            # Return safe fallback
-            result = {
-                "simplified_text": f"[Simplification unavailable] Original: {safe_text[:200]}...",
-                "key_points": ["Simplification service returned unexpected format"],
-                "reading_level": "original",
-            }
+        is_valid, errors = validate_response(result, "policy_simplification")
+        if not is_valid:
+            logger.warning(
+                f"LLM response failed schema validation for policy_simplification: {errors}"
+            )
+            result = build_fallback(
+                "policy_simplification", {"policy_text": safe_text}
+            )
+
+        # Cache the result
+        if self._cache and self._cache.should_cache("policy_simplifier"):
+            self._cache.set(
+                feature="policy_simplifier",
+                prompt=safe_text,
+                response=result,
+                context=context_str,
+            )
 
         # Safe logging (no PII or content)
         elapsed = time.time() - start_time
@@ -227,7 +237,7 @@ class SecureLLMClient:
         return result
 
     # ------------------------------------------------------------------
-    # Eligibility explanation (secured with RAG)
+    # 2. Eligibility explanation (secured with RAG and caching)
     # ------------------------------------------------------------------
 
     def explain_eligibility(
@@ -235,7 +245,7 @@ class SecureLLMClient:
         result: Dict[str, Any],
         scheme_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Generate eligibility explanation with response validation and RAG."""
+        """Generate eligibility explanation with response validation, RAG, and caching."""
         start_time = time.time()
 
         # Sanitize any user-facing content in the result dict
@@ -243,6 +253,7 @@ class SecureLLMClient:
 
         # Apply RAG if retriever available
         retrieval_metadata = {}
+        context_str = ""
         if self._retriever and scheme_id:
             query = f"Explain eligibility for scheme {scheme_id}"
             _, retrieval_metadata = self._inject_context(
@@ -250,6 +261,22 @@ class SecureLLMClient:
                 query=query,
                 scheme_id=scheme_id,
             )
+            context_str = json.dumps(retrieval_metadata)
+
+        # Check cache first
+        cache_key_input = json.dumps(safe_result, sort_keys=True)
+        if self._cache and self._cache.should_cache("eligibility_explainer"):
+            cached = self._cache.get(
+                feature="eligibility_explainer",
+                prompt=cache_key_input,
+                context=context_str,
+            )
+            if cached:
+                elapsed = time.time() - start_time
+                logger.info(
+                    f"SecureLLM: explain_eligibility (CACHED) in {elapsed:.2f}s"
+                )
+                return cached
 
         # Delegate
         explanation = self._llm.explain_eligibility(safe_result)
@@ -260,26 +287,21 @@ class SecureLLMClient:
             explanation["confidence"] = retrieval_metadata.get("confidence", 0.0)
 
         # Validate
-        if not validate_response_schema(explanation, "eligibility_explanation"):
-            logger.warning("LLM response failed schema validation for eligibility_explanation")
-            # Use deterministic fallback from the base client
-            eligible = result.get("eligible", False)
-            matched = result.get("matched", [])
-            missing = result.get("missing", [])
-            total = len(matched) + len(missing)
-            explanation = {
-                "summary": (
-                    f"You meet all {total} criteria."
-                    if eligible
-                    else f"You meet {len(matched)} of {total} criteria."
-                ),
-                "missing_criteria": missing,
-                "actionable_steps": (
-                    [f"Obtain or update your {f} documentation" for f in missing]
-                    if missing
-                    else ["You are fully eligible — proceed to apply"]
-                ),
-            }
+        is_valid, errors = validate_response(explanation, "eligibility_explanation")
+        if not is_valid:
+            logger.warning(
+                f"LLM response failed schema validation for eligibility_explanation: {errors}"
+            )
+            explanation = build_fallback("eligibility_explanation", result)
+
+        # Cache the result
+        if self._cache and self._cache.should_cache("eligibility_explainer"):
+            self._cache.set(
+                feature="eligibility_explainer",
+                prompt=cache_key_input,
+                response=explanation,
+                context=context_str,
+            )
 
         elapsed = time.time() - start_time
         logger.info(
@@ -290,7 +312,44 @@ class SecureLLMClient:
         return explanation
 
     # ------------------------------------------------------------------
-    # Appeal draft (secured with RAG)
+    # 3. Gap detection reasoning (secured)
+    # ------------------------------------------------------------------
+
+    def detect_gaps(
+        self,
+        near_eligible: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Generate gap analysis with realistic paths to eligibility."""
+        start_time = time.time()
+
+        # Sanitize each entry
+        sanitized = []
+        for entry in near_eligible:
+            sanitized.append(self._sanitize_dict_values(entry))
+
+        # Delegate
+        result = self._llm.detect_gaps(sanitized)
+
+        # Validate
+        is_valid, errors = validate_response(result, "gap_detection")
+        if not is_valid:
+            logger.warning(
+                f"LLM response failed schema validation for gap_detection: {errors}"
+            )
+            result = build_fallback(
+                "gap_detection", {"near_eligible": near_eligible}
+            )
+
+        elapsed = time.time() - start_time
+        logger.info(
+            f"SecureLLM: detect_gaps completed in {elapsed:.2f}s, "
+            f"schemes_analyzed={len(near_eligible)}"
+        )
+
+        return result
+
+    # ------------------------------------------------------------------
+    # 4. Appeal draft (secured with RAG)
     # ------------------------------------------------------------------
 
     def draft_appeal(
@@ -322,19 +381,14 @@ class SecureLLMClient:
             result["sources"] = retrieval_metadata.get("sources", [])
             result["confidence"] = retrieval_metadata.get("confidence", 0.0)
 
-        if not validate_response_schema(result, "appeal_draft"):
-            logger.warning("LLM response failed schema validation for appeal_draft")
-            result = {
-                "appeal_draft": (
-                    f"Dear Sir/Madam,\n\n"
-                    f"I am writing to appeal the rejection of my application.\n"
-                    f"Rejection reason: {safe_reason}\n\n"
-                    f"I request a reconsideration of this decision.\n\n"
-                    f"Sincerely,\n[Applicant Name]"
-                ),
-                "grounds": ["Request for reconsideration"],
-                "recommended_action": "Submit this appeal to the district office within 30 days",
-            }
+        is_valid, errors = validate_response(result, "appeal_draft")
+        if not is_valid:
+            logger.warning(
+                f"LLM response failed schema validation for appeal_draft: {errors}"
+            )
+            result = build_fallback(
+                "appeal_draft", {"rejection_reason": safe_reason}
+            )
 
         elapsed = time.time() - start_time
         logger.info(
@@ -345,11 +399,52 @@ class SecureLLMClient:
         return result
 
     # ------------------------------------------------------------------
+    # 5. Crisis messaging (secured)
+    # ------------------------------------------------------------------
+
+    def generate_crisis_message(
+        self,
+        crisis_type: str,
+        region: str,
+        schemes_summary: str = "",
+    ) -> Dict[str, Any]:
+        """Generate calm crisis guidance with sanitization and validation."""
+        start_time = time.time()
+
+        safe_type = sanitize_user_content(crisis_type)[:50]
+        safe_region = sanitize_user_content(region)[:100]
+        safe_schemes = sanitize_user_content(schemes_summary)
+
+        result = self._llm.generate_crisis_message(
+            safe_type, safe_region, safe_schemes
+        )
+
+        is_valid, errors = validate_response(result, "crisis_message")
+        if not is_valid:
+            logger.warning(
+                f"LLM response failed schema validation for crisis_message: {errors}"
+            )
+            result = build_fallback(
+                "crisis_message",
+                {"crisis_type": safe_type, "region": safe_region},
+            )
+
+        elapsed = time.time() - start_time
+        logger.info(
+            f"SecureLLM: generate_crisis_message completed in {elapsed:.2f}s, "
+            f"crisis_type={safe_type}, region={safe_region}"
+        )
+
+        return result
+
+    # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _sanitize_dict_values(data: dict, max_depth: int = 3, _depth: int = 0) -> dict:
+    def _sanitize_dict_values(
+        data: dict, max_depth: int = 3, _depth: int = 0
+    ) -> dict:
         """Sanitize string values in a dict before passing to LLM."""
         if _depth >= max_depth:
             return {}

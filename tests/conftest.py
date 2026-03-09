@@ -6,34 +6,44 @@ throttling during rapid test execution.
 import pytest
 
 
+@pytest.fixture
+def token():
+    """Generate a test JWT token for API integration tests."""
+    from app.auth.middleware import generate_token_pair
+    result = generate_token_pair("test_user", "citizen")
+    return result["access_token"]
+
+
 @pytest.fixture(autouse=True)
-def reset_rate_limiter():
-    """Reset the in-memory rate limiter before each test to prevent cross-test throttling."""
+def reset_rate_limiter(monkeypatch):
+    """Reset ALL rate limiters before each test to prevent cross-test throttling."""
+    # 1. Reset the infrastructure token-bucket rate limiter singleton
     try:
-        from app.security.middleware import SecurityMiddleware, RateLimiter
-        # Get the middleware instance from the app and reset its rate limiter
-        from app.main import app
-        for middleware in app.user_middleware:
-            if hasattr(middleware, 'kwargs') and 'rate_limiter' in middleware.kwargs:
-                middleware.kwargs['rate_limiter'] = RateLimiter()
-        # Also reset any singleton-like rate limiters
-        RateLimiter._instances = {}
-    except (ImportError, AttributeError):
+        import app.infrastructure.throttle.rate_limiter as rl_mod
+        rl_mod._rate_limiter_instance = None
+    except ImportError:
         pass
 
-    # Reset by clearing the internal state directly
+    # 2. Monkeypatch the SecurityMiddleware RateLimiter.check to always allow
     try:
-        from app.main import app
-        from starlette.middleware.base import BaseHTTPMiddleware
-        # Walk the middleware stack to find SecurityMiddleware and reset it
-        current = app.middleware_stack
-        while current is not None:
-            if hasattr(current, 'rate_limiter'):
-                current.rate_limiter._requests.clear()
-                current.rate_limiter._blocked.clear()
-                break
-            current = getattr(current, 'app', None)
-    except (ImportError, AttributeError):
+        from app.security.middleware import RateLimiter as SecurityRateLimiter
+        monkeypatch.setattr(
+            SecurityRateLimiter,
+            "check",
+            lambda self, client_ip: (True, ""),
+        )
+    except ImportError:
+        pass
+
+    # 3. Clear the unified cache (fixes opportunity cache isolation between tests)
+    try:
+        from app.infrastructure.cache import get_cache
+        cache = get_cache()
+        if hasattr(cache, "clear"):
+            cache.clear()
+        elif hasattr(cache, "_data"):
+            cache._data.clear()
+    except ImportError:
         pass
 
     yield

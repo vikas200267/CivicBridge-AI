@@ -111,6 +111,15 @@ class ApplicationService:
         application_id: str,
         rejection_reason: str,
         user_context: str = "",
+        scheme_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Generate an appeal draft using LLM."""
-        return self._llm.draft_appeal(rejection_reason, user_context)
+        """Generate an appeal draft using LLM with RAG grounding."""
+        # Look up the application's scheme_id if not provided
+        if not scheme_id:
+            app = self._repo.get_application(application_id)
+            if app:
+                scheme_id = app.get("scheme_id")
+
+        return self._llm.draft_appeal(
+            rejection_reason, user_context, scheme_id=scheme_id
+        )

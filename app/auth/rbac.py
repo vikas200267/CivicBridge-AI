@@ -25,11 +25,15 @@ ENDPOINT_ROLES = {
     "/check-eligibility": {"citizen", "admin", "auditor"},
     "/suggest-opportunities": {"citizen", "admin", "auditor"},
     "/apply": {"citizen", "admin"},
+    "/appeal": {"citizen", "admin"},
     "/translate": {"citizen", "admin", "auditor"},
     # Status — all roles can read
     "/status": {"citizen", "admin", "auditor"},
+    "/opportunities": {"citizen", "admin", "auditor"},
     # Admin-only endpoints
     "/activate-crisis": {"admin"},
+    "/admin": {"admin"},
+    "/sync": {"admin"},
     # Auth endpoints — public (no RBAC check)
     "/auth/token": set(),
     "/auth/refresh": set(),

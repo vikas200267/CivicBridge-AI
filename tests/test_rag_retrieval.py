@@ -412,5 +412,422 @@ def test_end_to_end_rag_flow():
             os.unlink(db_path)
 
 
+# ---------------------------------------------------------------------------
+# NEW: Service-Layer RAG Integration Tests
+# ---------------------------------------------------------------------------
+
+def test_secure_llm_context_injection_with_retriever():
+    """Test that SecureLLMClient injects context when retriever is available."""
+    from app.infrastructure.ai.secure_llm_client import SecureLLMClient
+
+    # Create a real retriever with indexed data
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".db") as f:
+        db_path = f.name
+
+    try:
+        repo = SQLiteRepository(db_path)
+        retriever = Retriever(repository=repo, use_local_fallback=True)
+
+        # Index a scheme
+        scheme = create_test_scheme()
+        retriever.index_scheme("TEST001", scheme.model_dump())
+
+        # Create SecureLLMClient with retriever
+        mock_llm = Mock()
+        mock_llm.simplify_policy = Mock(return_value={
+            "simplified_text": "Simplified",
+            "key_points": ["test"],
+            "reading_level": "grade_3",
+        })
+
+        client = SecureLLMClient(llm_client=mock_llm, retriever=retriever)
+
+        # Call simplify_policy WITH scheme_id — RAG should inject context
+        result = client.simplify_policy(
+            "What is the eligibility?", scheme_id="TEST001"
+        )
+
+        # The LLM should have been called with context-injected prompt
+        assert mock_llm.simplify_policy.called
+        call_args = mock_llm.simplify_policy.call_args
+        injected_text = call_args[0][0]
+        assert "CONTEXT" in injected_text
+        assert "QUERY" in injected_text  # Updated from "USER QUERY" to "QUERY"
+
+    finally:
+        if os.path.exists(db_path):
+            os.unlink(db_path)
+
+
+def test_secure_llm_fallback_when_no_context():
+    """Test SecureLLMClient returns base prompt when no chunks retrieved."""
+    from app.infrastructure.ai.secure_llm_client import SecureLLMClient
+
+    client = SecureLLMClient()
+    # No retriever set — should fall back gracefully
+    enhanced_prompt, metadata = client._inject_context(
+        base_prompt="test query",
+        query="test query",
+    )
+    assert enhanced_prompt == "test query"
+    assert metadata == {}
+
+
+def test_secure_llm_fallback_empty_retriever():
+    """Test SecureLLMClient handles retriever that returns no chunks."""
+    from app.infrastructure.ai.secure_llm_client import SecureLLMClient
+
+    # Create retriever with no indexed data
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".db") as f:
+        db_path = f.name
+
+    try:
+        repo = SQLiteRepository(db_path)
+        retriever = Retriever(repository=repo, use_local_fallback=True)
+
+        client = SecureLLMClient(retriever=retriever)
+        enhanced_prompt, metadata = client._inject_context(
+            base_prompt="original query",
+            query="original query",
+            scheme_id="NONEXISTENT",
+        )
+        assert enhanced_prompt == "original query"
+        assert metadata == {}
+    finally:
+        if os.path.exists(db_path):
+            os.unlink(db_path)
+
+
+def test_translation_service_passes_scheme_id():
+    """Test TranslationService passes scheme_id to LLM for RAG grounding."""
+    from app.services.translation_service import TranslationService
+
+    mock_llm = Mock()
+    mock_llm.simplify_policy = Mock(return_value={
+        "simplified_text": "Simple version",
+        "key_points": [],
+        "reading_level": "grade_3",
+    })
+
+    svc = TranslationService(llm_client=mock_llm)
+    svc.simplify("Complex policy text", scheme_id="SCH001")
+
+    mock_llm.simplify_policy.assert_called_once_with(
+        "Complex policy text", "en", scheme_id="SCH001"
+    )
+
+
+def test_eligibility_service_passes_scheme_id():
+    """Test EligibilityService passes scheme_id when enriching results."""
+    from app.services.eligibility_service import EligibilityService
+    from app.domain.models import EligibilityResult
+
+    mock_llm = Mock()
+    mock_llm.explain_eligibility = Mock(return_value={
+        "summary": "You are eligible",
+        "eligible": True,
+        "missing_criteria": [],
+        "actionable_steps": ["Apply now"],
+    })
+
+    svc = EligibilityService(llm_client=mock_llm)
+    result = EligibilityResult(
+        eligible=True,
+        scheme_id="SCH001",
+        scheme_name="Test Scheme",
+        matched=["income"],
+        missing=[],
+    )
+    svc._enrich(result)
+
+    mock_llm.explain_eligibility.assert_called_once()
+    call_kwargs = mock_llm.explain_eligibility.call_args
+    assert call_kwargs[1]["scheme_id"] == "SCH001"
+
+
+def test_application_service_passes_scheme_id():
+    """Test ApplicationService passes scheme_id for appeal RAG grounding."""
+    from app.services.application_service import ApplicationService
+
+    mock_llm = Mock()
+    mock_llm.draft_appeal = Mock(return_value={
+        "appeal_draft": "Dear Sir",
+        "grounds": [],
+        "recommended_action": "Submit",
+    })
+
+    mock_repo = Mock()
+    mock_repo.get_application = Mock(return_value=None)
+
+    svc = ApplicationService(repository=mock_repo, llm_client=mock_llm)
+    svc.generate_appeal(
+        application_id="APP001",
+        rejection_reason="Income too high",
+        scheme_id="SCH001",
+    )
+
+    mock_llm.draft_appeal.assert_called_once_with(
+        "Income too high", "", scheme_id="SCH001"
+    )
+
+
+def test_application_service_looks_up_scheme_id():
+    """Test ApplicationService looks up scheme_id from repo when not provided."""
+    from app.services.application_service import ApplicationService
+
+    mock_llm = Mock()
+    mock_llm.draft_appeal = Mock(return_value={
+        "appeal_draft": "Dear Sir",
+        "grounds": [],
+        "recommended_action": "Submit",
+    })
+
+    mock_repo = Mock()
+    mock_repo.get_application = Mock(return_value={
+        "application_id": "APP001",
+        "scheme_id": "SCH002",
+        "status": "rejected",
+    })
+
+    svc = ApplicationService(repository=mock_repo, llm_client=mock_llm)
+    svc.generate_appeal(
+        application_id="APP001",
+        rejection_reason="Documents insufficient",
+    )
+
+    # scheme_id should be looked up from repo
+    mock_llm.draft_appeal.assert_called_once_with(
+        "Documents insufficient", "", scheme_id="SCH002"
+    )
+
+
+def test_schema_validator_allows_rag_fields():
+    """Test that schema validator accepts sources and confidence fields."""
+    from app.infrastructure.ai.schema_validator import validate_response
+
+    # Policy simplification with RAG fields
+    data = {
+        "simplified_text": "Simple text",
+        "key_points": ["point1"],
+        "reading_level": "grade_3",
+        "sources": ["chunk_1", "chunk_3"],
+        "confidence": 0.87,
+    }
+    is_valid, errors = validate_response(data, "policy_simplification")
+    assert is_valid, f"Validation failed: {errors}"
+
+    # Eligibility explanation with RAG fields
+    data = {
+        "summary": "You are eligible",
+        "sources": ["chunk_2"],
+        "confidence": 0.92,
+    }
+    is_valid, errors = validate_response(data, "eligibility_explanation")
+    assert is_valid, f"Validation failed: {errors}"
+
+    # Appeal draft with RAG fields
+    data = {
+        "appeal_draft": "Dear Sir/Madam",
+        "grounds": ["Ground A"],
+        "recommended_action": "Submit",
+        "sources": ["chunk_5"],
+        "confidence": 0.75,
+    }
+    is_valid, errors = validate_response(data, "appeal_draft")
+    assert is_valid, f"Validation failed: {errors}"
+
+
+def test_admin_service_reindex_all_schemes():
+    """Test AdminService.reindex_schemes() returns correct statistics."""
+    from app.services.admin_service import AdminService
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".db") as f:
+        db_path = f.name
+
+    try:
+        repo = SQLiteRepository(db_path)
+        retriever = Retriever(repository=repo, use_local_fallback=True)
+        admin_svc = AdminService(retriever=retriever, repository=repo)
+
+        result = admin_svc.reindex_schemes()
+
+        assert result["success"] is True
+        assert result["total_schemes"] > 0
+        assert result["total_chunks"] > 0
+        assert result["errors"] == []
+
+    finally:
+        if os.path.exists(db_path):
+            os.unlink(db_path)
+
+
+def test_admin_service_reindex_single_scheme():
+    """Test AdminService.reindex_single_scheme() works for valid scheme."""
+    from app.services.admin_service import AdminService
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".db") as f:
+        db_path = f.name
+
+    try:
+        repo = SQLiteRepository(db_path)
+        retriever = Retriever(repository=repo, use_local_fallback=True)
+        admin_svc = AdminService(retriever=retriever, repository=repo)
+
+        result = admin_svc.reindex_single_scheme("SCH001")
+
+        assert result["success"] is True
+        assert result["scheme_id"] == "SCH001"
+        assert result["chunks_indexed"] > 0
+
+    finally:
+        if os.path.exists(db_path):
+            os.unlink(db_path)
+
+
+def test_admin_service_reindex_nonexistent_scheme():
+    """Test AdminService returns error for nonexistent scheme."""
+    from app.services.admin_service import AdminService
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".db") as f:
+        db_path = f.name
+
+    try:
+        repo = SQLiteRepository(db_path)
+        retriever = Retriever(repository=repo, use_local_fallback=True)
+        admin_svc = AdminService(retriever=retriever, repository=repo)
+
+        result = admin_svc.reindex_single_scheme("NONEXISTENT")
+
+        assert result["success"] is False
+        assert "not found" in result["error"]
+
+    finally:
+        if os.path.exists(db_path):
+            os.unlink(db_path)
+
+
+def test_chunk_size_within_limits():
+    """Test that chunks generated by retriever are within reasonable size limits."""
+    retriever = Retriever(use_local_fallback=True)
+
+    # Create text that would produce multiple chunks
+    long_text = "This is a test sentence. " * 200
+    chunks = retriever.chunk_text(long_text, chunk_size=500)
+
+    for chunk in chunks:
+        # Each chunk should be ≤ 600 chars (chunk_size + some overlap margin)
+        assert len(chunk) <= 600, f"Chunk too large: {len(chunk)} chars"
+
+
+def test_retrieval_metadata_structure():
+    """Test that retrieval result metadata has required fields."""
+    chunks = [
+        {
+            "chunk_id": "SCH001_desc_0",
+            "text": "Scholarship for students",
+            "scheme_id": "SCH001",
+            "section": "description",
+            "similarity": 0.92,
+        },
+        {
+            "chunk_id": "SCH001_elig_0",
+            "text": "Age must be under 25",
+            "scheme_id": "SCH001",
+            "section": "eligibility",
+            "similarity": 0.85,
+        },
+    ]
+    result = RetrievalResult(chunks=chunks, query="test", avg_similarity=0.885)
+    metadata = result.to_dict()
+
+    assert "sources" in metadata
+    assert "confidence" in metadata
+    assert "num_chunks" in metadata
+    assert metadata["sources"] == ["SCH001_desc_0", "SCH001_elig_0"]
+    assert metadata["confidence"] == 0.89  # rounded to 2 decimal places
+    assert metadata["num_chunks"] == 2
+
+
+def test_no_raw_embeddings_in_retrieval_result():
+    """Test that retrieval results don't leak raw embedding vectors."""
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".db") as f:
+        db_path = f.name
+
+    try:
+        repo = SQLiteRepository(db_path)
+        retriever = Retriever(repository=repo, use_local_fallback=True)
+
+        scheme = create_test_scheme()
+        retriever.index_scheme("TEST001", scheme.model_dump())
+
+        result = retriever.retrieve("test query", scheme_id="TEST001")
+
+        # The result chunks should NOT contain embedding vectors
+        for chunk in result.chunks:
+            assert "embedding" not in chunk, "Raw embedding leaked in retrieval result"
+
+        # The result dict should not contain embeddings either
+        result_dict = result.to_dict()
+        assert "embedding" not in str(result_dict)
+
+    finally:
+        if os.path.exists(db_path):
+            os.unlink(db_path)
+
+
+def test_multiple_scheme_indexing_and_retrieval():
+    """Test indexing multiple schemes and filtering retrieval by scheme_id."""
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".db") as f:
+        db_path = f.name
+
+    try:
+        repo = SQLiteRepository(db_path)
+        retriever = Retriever(repository=repo, use_local_fallback=True)
+
+        # Index two different schemes
+        scheme1_data = {
+            "description": "National Merit Scholarship for meritorious students",
+            "eligibilityCriteria": [
+                {"field": "income", "operator": "lt", "value": 250000},
+                {"field": "age", "operator": "lt", "value": 25},
+            ],
+            "documents": [
+                {"type": "income_certificate", "required": True},
+            ],
+        }
+        scheme2_data = {
+            "description": "Emergency Flood Relief Assistance for affected families",
+            "eligibilityCriteria": [
+                {"field": "state", "operator": "in", "value": ["Assam", "Bihar"]},
+            ],
+            "documents": [
+                {"type": "damage_certificate", "required": False},
+            ],
+        }
+
+        count1 = retriever.index_scheme("SCH001", scheme1_data)
+        count2 = retriever.index_scheme("SCH003", scheme2_data)
+
+        assert count1 > 0
+        assert count2 > 0
+
+        # Retrieve from all schemes
+        all_result = retriever.retrieve("eligibility")
+        assert len(all_result.chunks) > 0
+
+        # Retrieve from specific scheme
+        sch1_result = retriever.retrieve("eligibility", scheme_id="SCH001")
+        for chunk in sch1_result.chunks:
+            assert chunk["scheme_id"] == "SCH001"
+
+        sch3_result = retriever.retrieve("flood relief", scheme_id="SCH003")
+        for chunk in sch3_result.chunks:
+            assert chunk["scheme_id"] == "SCH003"
+
+    finally:
+        if os.path.exists(db_path):
+            os.unlink(db_path)
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

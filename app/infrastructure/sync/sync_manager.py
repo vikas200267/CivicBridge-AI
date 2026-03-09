@@ -21,6 +21,12 @@ from app.infrastructure.db.repository import Repository
 
 logger = logging.getLogger(__name__)
 
+# Try to import EventBus (may be None if not available)
+try:
+    from app.infrastructure.events.event_bus import EventBus
+except ImportError:
+    EventBus = None
+
 # Maximum retry attempts before marking operation as failed
 MAX_RETRY_ATTEMPTS = 5
 
@@ -36,8 +42,10 @@ class SyncManager:
     - Implement exponential backoff retry
     """
     
-    def __init__(self, repository: Repository):
+    def __init__(self, repository: Repository, event_bus=None):
         self._repo = repository
+        self._event_bus = event_bus
+        self._last_sync_time: Optional[str] = None
     
     def queue_operation(
         self,
@@ -129,6 +137,25 @@ class SyncManager:
             "conflicts": conflicts,
             "results": [r.model_dump() for r in results],
         }
+        
+        # Track last sync time
+        self._last_sync_time = datetime.now(timezone.utc).isoformat()
+        
+        # Publish SYNC_COMPLETED event for audit trail
+        if self._event_bus:
+            try:
+                self._event_bus.publish(
+                    "SYNC_COMPLETED",
+                    {
+                        "processed": succeeded + failed,
+                        "succeeded": succeeded,
+                        "failed": failed,
+                        "conflicts": conflicts,
+                    },
+                    origin="system",
+                )
+            except Exception as e:
+                logger.warning(f"Failed to publish SYNC_COMPLETED event: {e}")
         
         logger.info(
             f"Sync complete: {succeeded} succeeded, {failed} failed, "
@@ -321,6 +348,7 @@ class SyncManager:
             "pending_count": len(pending_ops),
             "failed_count": len(failed_ops),
             "oldest_pending": oldest_pending,
+            "last_sync_time": self._last_sync_time,
         }
     
     @staticmethod

@@ -119,6 +119,7 @@ client = TestClient(app)
 def _auth(role: str = "citizen") -> dict:
     """Get JWT auth headers for a given role."""
     resp = client.post("/auth/token", json={"user_id": f"smoke-{role}", "role": role})
+    assert resp.status_code == 200, f"Token request failed ({resp.status_code}): {resp.text}"
     token = resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}", "X-Request-Nonce": secrets.token_urlsafe(16)}
 

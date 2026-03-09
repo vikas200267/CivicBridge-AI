@@ -98,13 +98,29 @@ class SQLiteRepository(Repository):
                     user_id TEXT
                 );
 
+                -- Performance-optimized indexes
                 CREATE INDEX IF NOT EXISTS idx_app_user ON applications(user_id);
+                CREATE INDEX IF NOT EXISTS idx_app_user_status ON applications(user_id, status);
+                CREATE INDEX IF NOT EXISTS idx_app_user_created ON applications(user_id, created_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_app_status ON applications(status);
+                
                 CREATE INDEX IF NOT EXISTS idx_consent_user ON consent_records(user_id);
+                CREATE INDEX IF NOT EXISTS idx_consent_timestamp ON consent_records(timestamp DESC);
+                
                 CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entity_id);
-                CREATE INDEX IF NOT EXISTS idx_opportunity_computed ON user_opportunity_cache(computed_at);
+                CREATE INDEX IF NOT EXISTS idx_audit_type ON audit_log(event_type);
+                CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_log(timestamp DESC);
+                
+                CREATE INDEX IF NOT EXISTS idx_opportunity_user ON user_opportunity_cache(user_id);
+                CREATE INDEX IF NOT EXISTS idx_opportunity_computed ON user_opportunity_cache(computed_at DESC);
+                
                 CREATE INDEX IF NOT EXISTS idx_chunk_scheme ON scheme_chunks(scheme_id);
+                CREATE INDEX IF NOT EXISTS idx_chunk_scheme_section ON scheme_chunks(scheme_id, section);
+                
                 CREATE INDEX IF NOT EXISTS idx_offline_status ON offline_operations(status);
-                CREATE INDEX IF NOT EXISTS idx_offline_timestamp ON offline_operations(timestamp);
+                CREATE INDEX IF NOT EXISTS idx_offline_user ON offline_operations(user_id);
+                CREATE INDEX IF NOT EXISTS idx_offline_timestamp ON offline_operations(timestamp ASC);
+                CREATE INDEX IF NOT EXISTS idx_offline_user_status ON offline_operations(user_id, status);
             """)
             conn.commit()
         finally:

@@ -189,8 +189,8 @@ class Retriever:
     def chunk_text(
         self,
         text: str,
-        chunk_size: int = 500,
-        overlap: int = 50,
+        chunk_size: int = 800,
+        overlap: int = 80,
     ) -> List[str]:
         """
         Split text into overlapping chunks.
@@ -313,7 +313,7 @@ class Retriever:
     def retrieve(
         self,
         query: str,
-        top_k: int = 3,
+        top_k: int = 2,
         scheme_id: Optional[str] = None,
     ) -> RetrievalResult:
         """

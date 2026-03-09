@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="hi" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="सरकारी योजनाएं - आसान भाषा में">
+  <title>🏛️ सिविक ब्रिज - सरकारी योजनाएं</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    :root {
+      --primary: #3b82f6;
+      --primary-focus: #2563eb;
+      --secondary: #10b981;
+      --accent: #f59e0b;
+      --neutral: #1f2937;
+      --base-100: #ffffff;
+      --base-200: #f3f4f6;
+      --base-300: #e5e7eb;
+      --info: #3abff8;
+      --success: #36d399;
+      --warning: #fbbd23;
+      --error: #f87272;
+    }
+    
+    body {
+      font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        radial-gradient(circle at 20% 50%, rgba(120, 119, 198, 0.3), transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(252, 70, 107, 0.3), transparent 50%),
+        radial-gradient(circle at 40% 20%, rgba(99, 102, 241, 0.3), transparent 50%);
+      animation: bgShift 20s ease infinite;
+      z-index: -1;
+    }
+    
+    @keyframes bgShift {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.8; transform: scale(1.1); }
+    }
+    
+    /* Floating particles */
+    .particles {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      z-index: 0;
+      pointer-events: none;
+    }
+    
+    .particle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 50%;
+      animation: rise 15s infinite ease-in;
+    }
+    
+    @keyframes rise {
+      0% {
+        bottom: -10px;
+        opacity: 0;
+      }
+      10% {
+        opacity: 1;
+      }
+      90% {
+        opacity: 1;
+      }
+      100% {
+        bottom: 110%;
+        opacity: 0;
+      }
+    }
+    
+    /* Container */
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      position: relative;
+      z-index: 1;
+    }
+    
+    /* Glass card */
+    .glass-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px);
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: 
+        0 8px 32px 0 rgba(31, 38, 135, 0.37),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+      margin-bottom: 20px;
+      animation: slideUp 0.6s ease-out;
+    }
+    
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    
+    .title {
+      font-size: 42px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+      animation: fadeIn 0.8s ease-out;
+    }
+    
+    .subtitle {
+      font-size: 18px;
+      color: #6b7280;
+      font-weight: 500;
+    }
+    
+    /* Language selector */
+    .lang-tabs {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    
+    .lang-tab {
+      padding: 10px 20px;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      background: white;
+      color: #6b7280;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    
+    .lang-tab:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    
+    .lang-tab.active {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-color: transparent;
+      box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
+    }
+    
+    /* Voice button */
+    .voice-btn {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border: none;
+      color: white;
+      font-size: 80px;
+      cursor: pointer;
+      margin: 0 auto 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 
+        0 20px 60px rgba(102, 126, 234, 0.4),
+        0 0 0 0 rgba(102, 126, 234, 0.7);
+      transition: all 0.3s ease;
+      animation: pulse 2s infinite;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .voice-btn::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
+      transform: translate(-50%, -50%) scale(0);
+      transition: transform 0.6s ease;
+    }
+    
+    .voice-btn:hover::before {
+      transform: translate(-50%, -50%) scale(1.5);
+    }
+    
+    .voice-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 
+        0 25px 70px rgba(102, 126, 234, 0.5),
+        0 0 0 20px rgba(102, 126, 234, 0.1);
+    }
+    
+    .voice-btn:active {
+      transform: scale(0.95);
+    }
+    
+    .voice-btn.recording {
+      animation: recordPulse 1s infinite;
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    }
+    
+    @keyframes pulse {
+      0%, 100% {
+        box-shadow: 
+          0 20px 60px rgba(102, 126, 234, 0.4),
+          0 0 0 0 rgba(102, 126, 234, 0.7);
+      }
+      50% {
+        box-shadow: 
+          0 20px 60px rgba(102, 126, 234, 0.4),
+          0 0 0 20px rgba(102, 126, 234, 0);
+      }
+    }
+    
+    @keyframes recordPulse {
+      0%, 100% {
+        box-shadow: 
+          0 20px 60px rgba(239, 68, 68, 0.4),
+          0 0 0 0 rgba(239, 68, 68, 0.7);
+      }
+      50% {
+        box-shadow: 
+          0 20px 60px rgba(239, 68, 68, 0.4),
+          0 0 0 20px rgba(239, 68, 68, 0);
+      }
+    }
+    
+    .voice-hint {
+      text-align: center;
+      color: #6b7280;
+      font-size: 16px;
+      margin-bottom: 32px;
+    }
+    
+    /* Action grid */
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    
+    .action-card {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      border: 2px solid transparent;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .action-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      transform: scaleX(0);
+      transition: transform 0.3s ease;
+    }
+    
+    .action-card:hover::before {
+      transform: scaleX(1);
+    }
+    
+    .action-card:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 12px 24px rgba(102, 126, 234, 0.2);
+      border-color: #667eea;
+    }
+    
+    .action-card:active {
+      transform: translateY(-4px) scale(0.98);
+    }
+    
+    .action-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      display: block;
+      animation: bounce 2s infinite;
+    }
+    
+    @keyframes bounce {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-10px);
+      }
+    }
+    
+    .action-text {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1f2937;
+    }
+    
+    .action-card.crisis {
+      background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+      border-color: #ef4444;
+    }
+    
+    /* Buttons */
+    .btn {
+      padding: 16px 32px;
+      border-radius: 12px;
+      border: none;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+    }
+    
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+    
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: white;
+      padding: 16px 24px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+      z-index: 1000;
+      transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+    }
+    
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+    
+    .toast-success {
+      border-left: 4px solid #10b981;
+    }
+    
+    .toast-error {
+      border-left: 4px solid #ef4444;
+    }
+    
+    /* Loading */
+    .loading {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+    
+    .loading.hidden {
+      display: none;
+    }
+    
+    .spinner {
+      width: 60px;
+      height: 60px;
+      border: 4px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    /* Responsive */
+    @media (max-width: 480px) {
+      .action-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .voice-btn {
+        width: 180px;
+        height: 180px;
+        font-size: 64px;
+      }
+      
+      .title {
+        font-size: 32px;
+      }
+    }
+    
+    /* Animations */
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+    
+    .screen {
+      display: none;
+    }
+    
+    .screen.active {
+      display: block;
+      animation: fadeIn 0.4s ease;
+    }
+  </style>
+</head>
+<body>
+  <!-- Floating Particles -->
+  <div class="particles">
+    <div class="particle" style="left: 10%; animation-delay: 0s;"></div>
+    <div class="particle" style="left: 20%; animation-delay: 2s;"></div>
+    <div class="particle" style="left: 30%; animation-delay: 4s;"></div>
+    <div class="particle" style="left: 40%; animation-delay: 6s;"></div>
+    <div class="particle" style="left: 50%; animation-delay: 8s;"></div>
+    <div class="particle" style="left: 60%; animation-delay: 10s;"></div>
+    <div class="particle" style="left: 70%; animation-delay: 12s;"></div>
+    <div class="particle" style="left: 80%; animation-delay: 14s;"></div>
+    <div class="particle" style="left: 90%; animation-delay: 16s;"></div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="container">
+    <!-- Language Selector -->
+    <div class="lang-tabs">
+      <button class="lang-tab active" onclick="switchLang('hi')">हिंदी</button>
+      <button class="lang-tab" onclick="switchLang('en')">English</button>
+      <button class="lang-tab" onclick="switchLang('ta')">தமிழ்</button>
+      <button class="lang-tab" onclick="switchLang('kn')">ಕನ್ನಡ</button>
+      <button class="lang-tab" onclick="switchLang('te')">తెలుగు</button>
+    </div>
+
+    <!-- Home Screen -->
+    <div id="homeScreen" class="screen active">
+      <div class="glass-card">
+        <div class="header">
+          <h1 class="title" id="appTitle">🏛️ सिविक ब्रिज</h1>
+          <p class="subtitle" id="appSubtitle">सरकारी योजनाएं - आसान भाषा में</p>
+        </div>
+
+        <!-- Voice Button -->
+        <button class="voice-btn" id="voiceBtn" onclick="startVoice()">
+          🎤
+        </button>
+        <p class="voice-hint" id="voiceHint">माइक दबाएं और अपना सवाल पूछें</p>
+
+        <!-- Action Cards -->
+        <div class="action-grid">
+          <div class="action-card" onclick="showToast('Feature coming soon!', 'info')">
+            <span class="action-icon">📚</span>
+            <div class="action-text" id="findSchemes">योजनाएं खोजें</div>
+          </div>
+
+          <div class="action-card" onclick="checkEligibility()">
+            <span class="action-icon">✅</span>
+            <div class="action-text" id="checkEligibility">पात्रता जांचें</div>
+          </div>
+
+          <div class="action-card" onclick="showToast('Feature coming soon!', 'info')">
+            <span class="action-icon">📝</span>
+            <div class="action-text" id="applyScheme">आवेदन करें</div>
+          </div>
+
+          <div class="action-card" onclick="showToast('Feature coming soon!', 'info')">
+            <span class="action-icon">📊</span>
+            <div class="action-text" id="trackApp">आवेदन ट्रैक करें</div>
+          </div>
+
+          <div class="action-card crisis" onclick="showToast('Emergency services activated!', 'warning')">
+            <span class="action-icon">🚨</span>
+            <div class="action-text" id="emergency">आपातकालीन सहायता</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading" class="loading hidden">
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // Translations
+    const translations = {
+      hi: {
+        appTitle: '🏛️ सिविक ब्रिज',
+        appSubtitle: 'सरकारी योजनाएं - आसान भाषा में',
+        voiceHint: 'माइक दबाएं और अपना सवाल पूछें',
+        findSchemes: 'योजनाएं खोजें',
+        checkEligibility: 'पात्रता जांचें',
+        applyScheme: 'आवेदन करें',
+        trackApp: 'आवेदन ट्रैक करें',
+        emergency: 'आपातकालीन सहायता'
+      },
+      en: {
+        appTitle: '🏛️ CivicBridge',
+        appSubtitle: 'Government Schemes - Made Simple',
+        voiceHint: 'Press the mic and ask your question',
+        findSchemes: 'Find Schemes',
+        checkEligibility: 'Check Eligibility',
+        applyScheme: 'Apply',
+        trackApp: 'Track Application',
+        emergency: 'Emergency Help'
+      },
+      ta: {
+        appTitle: '🏛️ சிவிக் பிரிட்ஜ்',
+        appSubtitle: 'அரசு திட்டங்கள் - எளிமையாக',
+        voiceHint: 'மைக்கை அழுத்தி உங்கள் கேள்வியைக் கேளுங்கள்',
+        findSchemes: 'திட்டங்களைக் கண்டறியவும்',
+        checkEligibility: 'தகுதியை சரிபார்க்கவும்',
+        applyScheme: 'விண்ணப்பிக்கவும்',
+        trackApp: 'விண்ணப்பத்தைக் கண்காணிக்கவும்',
+        emergency: 'அவசர உதவி'
+      },
+      kn: {
+        appTitle: '🏛️ ಸಿವಿಕ್ ಬ್ರಿಡ್ಜ್',
+        appSubtitle: 'ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು - ಸರಳವಾಗಿ',
+        voiceHint: 'ಮೈಕ್ ಒತ್ತಿ ಮತ್ತು ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಕೇಳಿ',
+        findSchemes: 'ಯೋಜನೆಗಳನ್ನು ಹುಡುಕಿ',
+        checkEligibility: 'ಅರ್ಹತೆ ಪರಿಶೀಲಿಸಿ',
+        applyScheme: 'ಅರ್ಜಿ ಸಲ್ಲಿಸಿ',
+        trackApp: 'ಅರ್ಜಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',
+        emergency: 'ತುರ್ತು ಸಹಾಯ'
+      },
+      te: {
+        appTitle: '🏛️ సివిక్ బ్రిడ్జ్',
+        appSubtitle: 'ప్రభుత్వ పథకాలు - సులభంగా',
+        voiceHint: 'మైక్ నొక్కి మీ ప్రశ్న అడగండి',
+        findSchemes: 'పథకాలను కనుగొనండి',
+        checkEligibility: 'అర్హతను తనిఖీ చేయండి',
+        applyScheme: 'దరఖాస్తు చేయండి',
+        trackApp: 'దరఖాస్తును ట్రాక్ చేయండి',
+        emergency: 'అత్యవసర సహాయం'
+      }
+    };
+
+    let currentLang = 'hi';
+
+    // Switch language
+    function switchLang(lang) {
+      currentLang = lang;
+      
+      // Update active tab
+      document.querySelectorAll('.lang-tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      event.target.classList.add('active');
+      
+      // Update text
+      const t = translations[lang];
+      document.getElementById('appTitle').textContent = t.appTitle;
+      document.getElementById('appSubtitle').textContent = t.appSubtitle;
+      document.getElementById('voiceHint').textContent = t.voiceHint;
+      document.getElementById('findSchemes').textContent = t.findSchemes;
+      document.getElementById('checkEligibility').textContent = t.checkEligibility;
+      document.getElementById('applyScheme').textContent = t.applyScheme;
+      document.getElementById('trackApp').textContent = t.trackApp;
+      document.getElementById('emergency').textContent = t.emergency;
+      
+      showToast(`✓ Language changed to ${lang.toUpperCase()}`, 'success');
+    }
+
+    // Voice input
+    function startVoice() {
+      const btn = document.getElementById('voiceBtn');
+      btn.classList.add('recording');
+      showToast('🎤 Listening...', 'info');
+      
+      setTimeout(() => {
+        btn.classList.remove('recording');
+        showToast('✓ Voice recorded successfully!', 'success');
+      }, 3000);
+    }
+
+    // Check eligibility
+    async function checkEligibility() {
+      document.getElementById('loading').classList.remove('hidden');
+      
+      try {
+        const response = await fetch('http://localhost:8000/check-eligibility', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_profile: {
+              age: 25,
+              income: 'low',
+              education: 'graduate'
+            }
+          })
+        });
+        
+        const data = await response.json();
+        showToast(`✓ Found ${data.eligible_count || 0} eligible schemes!`, 'success');
+      } catch (error) {
+        showToast('❌ Error checking eligibility', 'error');
+      } finally {
+        document.getElementById('loading').classList.add('hidden');
+      }
+    }
+
+    // Toast notification
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.className = `toast toast-${type} show`;
+      
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+
+    // Haptic feedback
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('button, .action-card')) {
+        if (navigator.vibrate) {
+          navigator.vibrate(10);
+        }
+      }
+    });
+  </script>
+</body>
+</html>

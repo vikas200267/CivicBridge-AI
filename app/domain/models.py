@@ -152,6 +152,32 @@ class OpportunityResult(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Gap Detection (AI-enriched)
+# ---------------------------------------------------------------------------
+
+class GapDetectionEntry(BaseModel):
+    scheme_id: str
+    scheme_name: str = ""
+    missing_skill: str = ""
+    realistic_path: str = ""
+    estimated_timeline: str = ""
+
+
+class GapDetectionResult(BaseModel):
+    gap_analysis: List[GapDetectionEntry] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Crisis Guidance (AI-generated)
+# ---------------------------------------------------------------------------
+
+class CrisisGuidance(BaseModel):
+    calm_explanation: str = ""
+    relief_guidance: str = ""
+    steps: List[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
 # Application
 # ---------------------------------------------------------------------------
 
@@ -181,6 +207,7 @@ class AppealRequest(BaseModel):
     application_id: constr(min_length=1, max_length=100)
     rejection_reason: constr(min_length=1, max_length=2000)
     user_context: constr(max_length=2000) = ""
+    scheme_id: Optional[constr(max_length=50)] = None
 
 
 class AppealResult(BaseModel):
@@ -223,6 +250,7 @@ class CrisisResult(BaseModel):
 class TranslationRequest(BaseModel):
     policy_text: constr(min_length=1, max_length=10000)
     target_language: constr(max_length=10, pattern=r'^[a-z]{2}(-[A-Z]{2})?$') = "en"
+    scheme_id: Optional[constr(max_length=50)] = None
 
 
 class TranslationResult(BaseModel):

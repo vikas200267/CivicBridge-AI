@@ -225,6 +225,80 @@ class DynamoDBRepository(Repository):
                 }
             )
 
+    # --- Offline Sync Queue ---
+
+    def save_offline_operation(self, operation: Dict[str, Any]) -> None:
+        """Save an operation to the offline sync queue."""
+        operation_id = operation["operation_id"]
+        self._table.put_item(
+            Item={
+                "PK": f"SYNC#{operation_id}",
+                "SK": "OPERATION",
+                **{k: _serialize(v) for k, v in operation.items()},
+            }
+        )
+
+    def get_pending_operations(self) -> List[Dict[str, Any]]:
+        """Retrieve all pending sync operations."""
+        response = self._table.scan(
+            FilterExpression="begins_with(PK, :prefix) AND SK = :sk AND #status = :status",
+            ExpressionAttributeNames={"#status": "status"},
+            ExpressionAttributeValues={
+                ":prefix": "SYNC#",
+                ":sk": "OPERATION",
+                ":status": "PENDING",
+            },
+        )
+        return [_clean_dynamo_item(item) for item in response.get("Items", [])]
+
+    def get_failed_operations(self) -> List[Dict[str, Any]]:
+        """Retrieve all failed sync operations."""
+        response = self._table.scan(
+            FilterExpression="begins_with(PK, :prefix) AND SK = :sk AND #status = :status",
+            ExpressionAttributeNames={"#status": "status"},
+            ExpressionAttributeValues={
+                ":prefix": "SYNC#",
+                ":sk": "OPERATION",
+                ":status": "FAILED",
+            },
+        )
+        return [_clean_dynamo_item(item) for item in response.get("Items", [])]
+
+    def mark_operation_synced(self, operation_id: str) -> None:
+        """Mark an operation as successfully synced."""
+        self._table.update_item(
+            Key={"PK": f"SYNC#{operation_id}", "SK": "OPERATION"},
+            UpdateExpression="SET #status = :status, synced_at = :synced_at",
+            ExpressionAttributeNames={"#status": "status"},
+            ExpressionAttributeValues={
+                ":status": "SYNCED",
+                ":synced_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+
+    def mark_operation_failed(self, operation_id: str, error_message: str) -> None:
+        """Mark an operation as failed after max retries."""
+        self._table.update_item(
+            Key={"PK": f"SYNC#{operation_id}", "SK": "OPERATION"},
+            UpdateExpression="SET #status = :status, error_message = :error",
+            ExpressionAttributeNames={"#status": "status"},
+            ExpressionAttributeValues={
+                ":status": "FAILED",
+                ":error": error_message,
+            },
+        )
+
+    def increment_operation_retry(self, operation_id: str) -> None:
+        """Increment the retry count for an operation."""
+        self._table.update_item(
+            Key={"PK": f"SYNC#{operation_id}", "SK": "OPERATION"},
+            UpdateExpression="SET retry_count = if_not_exists(retry_count, :zero) + :inc",
+            ExpressionAttributeValues={
+                ":zero": 0,
+                ":inc": 1,
+            },
+        )
+
 
 def _serialize(value: Any) -> Any:
     """Convert Python values to DynamoDB-safe types."""

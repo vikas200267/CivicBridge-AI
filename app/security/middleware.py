@@ -291,14 +291,17 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 content={"detail": "Request body too large (max 1MB)"},
             )
 
-        # --- Rate limiting ---
-        client_ip = request.client.host if request.client else "unknown"
-        allowed, reason = self.rate_limiter.check(client_ip)
-        if not allowed:
-            return JSONResponse(
-                status_code=429,
-                content={"detail": reason},
-            )
+        # --- Rate limiting (skip exempt paths) ---
+        exempt_paths = {"/health", "/system/health", "/auth/token", "/auth/refresh"}
+        path = request.url.path.rstrip("/")
+        if path not in exempt_paths:
+            client_ip = request.client.host if request.client else "unknown"
+            allowed, reason = self.rate_limiter.check(client_ip)
+            if not allowed:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": reason},
+                )
 
         # --- RBAC for admin endpoints ---
         path = request.url.path.rstrip("/")

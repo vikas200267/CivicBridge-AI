@@ -39,6 +39,19 @@ PUBLIC_PATHS = {
     "/openapi.json",
     "/auth/token",
     "/auth/refresh",
+    "/",
+    "/rural",
+    "/rural.html",
+    "/rural.css",
+    "/rural.js",
+    "/sw.js",
+    "/app.js",
+    "/styles.css",
+    "/index.html",
+    "/check-eligibility",
+    "/suggest-opportunities",
+    "/apply",
+    "/translate",
 }
 
 JWT_SECRET_KEY = os.environ.get(
@@ -251,15 +264,27 @@ class ZeroTrustAuthMiddleware(BaseHTTPMiddleware):
     """
 
     async def dispatch(self, request: Request, call_next):
-        path = request.url.path.rstrip("/")
+        path = request.url.path
+        
+        # Normalize path (but keep root "/")
+        if path != "/":
+            path = path.rstrip("/")
 
         # Skip auth for public paths and frontend routes
+        # IMPORTANT: "/app/" (frontend) must NOT match "/apply" or "/appeal"
         if (
             path in PUBLIC_PATHS
             or path.startswith("/auth/")
-            or path.startswith("/app")
+            or path == "/app" or path.startswith("/app/")
             or path.startswith("/api/schemes")
+            or path.startswith("/static/")
         ):
+            return await call_next(request)
+        
+        # Check if it's a static file request (CSS, JS, images, etc.)
+        import pathlib
+        file_extensions = {".css", ".js", ".html", ".json", ".png", ".jpg", ".svg", ".ico"}
+        if pathlib.Path(path).suffix in file_extensions:
             return await call_next(request)
 
         # --- Extract and validate JWT ---

@@ -53,6 +53,7 @@ class EventBus:
         """
         # Preserve internal fields that shouldn't be validated
         repository = data.pop("_repository", None)
+        event_bus_ref = data.pop("_event_bus", None)
         
         try:
             # Create signed event
@@ -72,6 +73,8 @@ class EventBus:
         # Restore internal fields
         if repository is not None:
             validated_data["_repository"] = repository
+        if event_bus_ref is not None:
+            validated_data["_event_bus"] = event_bus_ref
 
         # Dispatch to handlers
         handlers = self._handlers.get(event_type, [])
@@ -168,17 +171,40 @@ def scheme_added_handler(event_type: str, data: Dict[str, Any]) -> None:
     """
     Handle SCHEME_ADDED event by triggering opportunity recomputation for all users.
     
-    For MVP: Only recompute for active users (users with recent activity).
+    For MVP: Only recompute for users with cached results (active users).
     Production: Use Step Functions to orchestrate batch recomputation.
     """
+    from app.services.opportunity_service import OpportunityService
+    
     scheme_id = data.get("scheme_id")
     logger.info(f"[SCHEME_ADDED] New scheme {scheme_id} added - triggering recomputation")
     
-    # For MVP, we log the event. In production, this would trigger:
-    # 1. Query for active users
-    # 2. Enqueue recomputation tasks
-    # 3. Use Step Functions for orchestration
-    logger.info(f"[SCHEME_ADDED] Would recompute for all active users (MVP: logged only)")
+    repo = data.get("_repository")
+    event_bus = data.get("_event_bus")
+    
+    if not repo:
+        logger.warning("[SCHEME_ADDED] No repository in event context - skipping recomputation")
+        return
+    
+    # Get all users with cached opportunities (active users)
+    try:
+        users = repo.list_applications()
+        user_ids = {app.get("user_id") for app in users if app.get("user_id")}
+        
+        service = OpportunityService(repository=repo, event_bus=event_bus)
+        for user_id in user_ids:
+            try:
+                # Use a minimal profile — the domain layer will load schemes fresh
+                cached = repo.get_user_opportunities(user_id)
+                if cached and cached.get("_user_profile"):
+                    service.recompute_for_user(user_id, cached["_user_profile"])
+                    logger.info(f"[SCHEME_ADDED] Recomputed for user {user_id}")
+            except Exception as e:
+                logger.error(f"[SCHEME_ADDED] Failed to recompute for {user_id}: {e}")
+        
+        logger.info(f"[SCHEME_ADDED] Recomputed for {len(user_ids)} users")
+    except Exception as e:
+        logger.error(f"[SCHEME_ADDED] Failed to query users: {e}")
 
 
 def crisis_activated_handler(event_type: str, data: Dict[str, Any]) -> None:
@@ -190,6 +216,8 @@ def crisis_activated_handler(event_type: str, data: Dict[str, Any]) -> None:
     2. Prioritize emergency schemes
     3. Mark opportunities as priority=true
     """
+    from app.services.opportunity_service import OpportunityService
+    
     region = data.get("region", "unknown")
     crisis_type = data.get("crisis_type", "unknown")
     
@@ -198,11 +226,36 @@ def crisis_activated_handler(event_type: str, data: Dict[str, Any]) -> None:
         f"triggering priority recomputation"
     )
     
-    # For MVP, we log the event. In production, this would:
-    # 1. Query users in affected region
-    # 2. Trigger recomputation with prioritize_emergency=True
-    # 3. Send high-priority notifications
-    logger.info(f"[CRISIS_ACTIVATED] Would recompute with emergency priority (MVP: logged only)")
+    repo = data.get("_repository")
+    event_bus = data.get("_event_bus")
+    
+    if not repo:
+        logger.warning("[CRISIS_ACTIVATED] No repository in event context - skipping recomputation")
+        return
+    
+    # Get all users with cached opportunities and recompute with emergency priority
+    try:
+        users = repo.list_applications()
+        user_ids = {app.get("user_id") for app in users if app.get("user_id")}
+        
+        service = OpportunityService(repository=repo, event_bus=event_bus)
+        recomputed = 0
+        for user_id in user_ids:
+            try:
+                cached = repo.get_user_opportunities(user_id)
+                if cached and cached.get("_user_profile"):
+                    service.recompute_for_user(
+                        user_id, cached["_user_profile"], prioritize_emergency=True
+                    )
+                    recomputed += 1
+            except Exception as e:
+                logger.error(f"[CRISIS_ACTIVATED] Failed to recompute for {user_id}: {e}")
+        
+        logger.info(
+            f"[CRISIS_ACTIVATED] Priority recomputed for {recomputed}/{len(user_ids)} users"
+        )
+    except Exception as e:
+        logger.error(f"[CRISIS_ACTIVATED] Failed to query users: {e}")
 
 
 def opportunity_recomputed_handler(event_type: str, data: Dict[str, Any]) -> None:

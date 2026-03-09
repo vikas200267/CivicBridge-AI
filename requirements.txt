@@ -12,6 +12,13 @@ starlette==0.41.3
 
 # Testing
 pytest==8.3.4
+pytest-asyncio==0.24.0
+
+# File upload support
+python-multipart==0.0.20
+
+# Caching
+redis==5.2.1
 
 # Security scanning (CI only)
 # pip-audit==2.7.3

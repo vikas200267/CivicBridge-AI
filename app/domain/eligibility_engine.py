@@ -23,12 +23,8 @@ from app.domain.models import (
 
 _SCHEMES_CACHE: Optional[List[Scheme]] = None
 
-
-def load_schemes(path: Optional[str] = None) -> List[Scheme]:
-    """Load schemes from JSON file. Caches after first load."""
-    global _SCHEMES_CACHE
-    if _SCHEMES_CACHE is not None:
-        return _SCHEMES_CACHE
+def load_schemes_from_json(path: Optional[str] = None) -> List[Scheme]:
+    """Load original list of schemes directly from json."""
     if path is None:
         path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
@@ -37,12 +33,27 @@ def load_schemes(path: Optional[str] = None) -> List[Scheme]:
         )
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
-    _SCHEMES_CACHE = [Scheme(**s) for s in raw]
-    return _SCHEMES_CACHE
+    return [Scheme(**s) for s in raw]
+
+def load_schemes(path: Optional[str] = None) -> List[Scheme]:
+    """Load schemes from Government API or local JSON fallback. Caches after first load."""
+    global _SCHEMES_CACHE
+    if _SCHEMES_CACHE is not None:
+        return _SCHEMES_CACHE
+        
+    try:
+        from app.services.gov_api_service import GovSchemeApiService
+        api_service = GovSchemeApiService()
+        _SCHEMES_CACHE = api_service.fetch_schemes()
+        return _SCHEMES_CACHE
+    except ImportError:
+        # Extreme fallback if service isn't wired properly yet
+        _SCHEMES_CACHE = load_schemes_from_json(path)
+        return _SCHEMES_CACHE
 
 
 def reset_cache() -> None:
-    """Reset the scheme cache (useful for testing)."""
+    """Reset the scheme cache (useful for testing or refreshing API data)."""
     global _SCHEMES_CACHE
     _SCHEMES_CACHE = None
 

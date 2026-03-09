@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="सरकारी योजनाएं - आसान भाषा में">
+  <title>सिविक ब्रिज - सरकारी योजनाएं</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="rural.css?v=2.0">
+  <style>
+    /* Animated gradient background */
+    body {
+      background: linear-gradient(-45deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #4facfe 75%, #00f2fe 100%);
+      background-size: 400% 400%;
+      animation: gradientShift 15s ease infinite;
+    }
+    
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    
+    /* Floating particles */
+    .particle {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.5);
+      border-radius: 50%;
+      pointer-events: none;
+      animation: float 20s infinite;
+    }
+    
+    @keyframes float {
+      0%, 100% {
+        transform: translateY(0) translateX(0);
+        opacity: 0;
+      }
+      10% {
+        opacity: 1;
+      }
+      90% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-100vh) translateX(100px);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Animated Background Particles -->
+  <div class="particle" style="left: 10%; animation-delay: 0s;"></div>
+  <div class="particle" style="left: 20%; animation-delay: 2s;"></div>
+  <div class="particle" style="left: 30%; animation-delay: 4s;"></div>
+  <div class="particle" style="left: 40%; animation-delay: 6s;"></div>
+  <div class="particle" style="left: 50%; animation-delay: 8s;"></div>
+  <div class="particle" style="left: 60%; animation-delay: 10s;"></div>
+  <div class="particle" style="left: 70%; animation-delay: 12s;"></div>
+  <div class="particle" style="left: 80%; animation-delay: 14s;"></div>
+  <div class="particle" style="left: 90%; animation-delay: 16s;"></div>
+  
+  <!-- Offline Banner -->
+  <div id="offlineBanner" class="offline-banner hidden">
+    📡 इंटरनेट कनेक्शन नहीं है • आपका अनुरोध बाद में भेजा जाएगा
+  </div>
+
+  <!-- Language Selector -->
+  <div class="lang-selector">
+    <button class="lang-btn active" data-lang="hi" onclick="switchLanguage('hi')">हिंदी</button>
+    <button class="lang-btn" data-lang="en" onclick="switchLanguage('en')">English</button>
+    <button class="lang-btn" data-lang="ta" onclick="switchLanguage('ta')">தமிழ்</button>
+    <button class="lang-btn" data-lang="kn" onclick="switchLanguage('kn')">ಕನ್ನಡ</button>
+    <button class="lang-btn" data-lang="te" onclick="switchLanguage('te')">తెలుగు</button>
+  </div>
+
+  <!-- Main Container -->
+  <div id="app" class="container">
+    
+    <!-- HOME SCREEN -->
+    <div id="homeScreen" class="screen active">
+      <div class="header">
+        <h1 class="title" data-i18n="app_title">🏛️ सिविक ब्रिज</h1>
+        <p class="subtitle" data-i18n="app_subtitle">सरकारी योजनाएं - आसान भाषा में</p>
+      </div>
+
+      <!-- Voice Button (Primary) -->
+      <div class="voice-section">
+        <button class="voice-btn" id="voiceBtn" onclick="startVoiceInput()">
+          <span class="voice-icon">🎤</span>
+          <span class="voice-text" data-i18n="tap_speak">बोलें और पूछें</span>
+        </button>
+        <p class="voice-hint" data-i18n="voice_hint">माइक दबाएं और अपना सवाल पूछें</p>
+      </div>
+
+      <!-- Main Actions -->
+      <div class="action-grid">
+        <button class="action-card" onclick="navigateTo('schemes')">
+          <span class="action-icon">📚</span>
+          <span class="action-text" data-i18n="find_schemes">योजनाएं खोजें</span>
+        </button>
+
+        <button class="action-card" onclick="navigateTo('eligibility')">
+          <span class="action-icon">✅</span>
+          <span class="action-text" data-i18n="check_eligibility">पात्रता जांचें</span>
+        </button>
+
+        <button class="action-card" onclick="navigateTo('apply')">
+          <span class="action-icon">📝</span>
+          <span class="action-text" data-i18n="apply_scheme">आवेदन करें</span>
+        </button>
+
+        <button class="action-card" onclick="navigateTo('track')">
+          <span class="action-icon">📊</span>
+          <span class="action-text" data-i18n="track_application">आवेदन ट्रैक करें</span>
+        </button>
+
+        <button class="action-card crisis" onclick="navigateTo('crisis')">
+          <span class="action-icon">🚨</span>
+          <span class="action-text" data-i18n="emergency_help">आपातकालीन सहायता</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- SCHEMES SCREEN -->
+    <div id="schemesScreen" class="screen">
+      <div class="screen-header">
+        <button class="back-btn" onclick="navigateTo('home')">← <span data-i18n="back">वापस</span></button>
+        <h2 data-i18n="available_schemes">उपलब्ध योजनाएं</h2>
+      </div>
+
+      <div class="scheme-list" id="schemeList">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- ELIGIBILITY WIZARD -->
+    <div id="eligibilityScreen" class="screen">
+      <div class="screen-header">
+        <button class="back-btn" onclick="navigateTo('home')">← <span data-i18n="back">वापस</span></button>
+        <h2 data-i18n="check_eligibility">पात्रता जांचें</h2>
+      </div>
+
+      <div class="wizard">
+        <div class="progress-bar">
+          <div class="progress-fill" id="eligibilityProgress"></div>
+        </div>
+
+        <!-- Step 1: Age -->
+        <div class="wizard-step active" id="step1">
+          <div class="question-card">
+            <h3 class="question" data-i18n="q_age">आपकी उम्र क्या है?</h3>
+            <div class="input-group">
+              <input type="number" id="ageInput" class="large-input" placeholder="25" min="0" max="150">
+              <span class="input-unit" data-i18n="years">साल</span>
+            </div>
+            <button class="btn-primary" onclick="nextStep(2)" data-i18n="next">आगे बढ़ें</button>
+          </div>
+        </div>
+
+        <!-- Step 2: Income -->
+        <div class="wizard-step" id="step2">
+          <div class="question-card">
+            <h3 class="question" data-i18n="q_income">आपकी सालाना आय कितनी है?</h3>
+            <div class="income-options">
+              <button class="option-btn" onclick="selectIncome(50000)">
+                <span class="option-icon">💰</span>
+                <span data-i18n="income_low">₹50,000 से कम</span>
+              </button>
+              <button class="option-btn" onclick="selectIncome(150000)">
+                <span class="option-icon">💰</span>
+                <span data-i18n="income_medium">₹50,000 - ₹2,50,000</span>
+              </button>
+              <button class="option-btn" onclick="selectIncome(300000)">
+                <span class="option-icon">💰</span>
+                <span data-i18n="income_high">₹2,50,000 से ज्यादा</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Education -->
+        <div class="wizard-step" id="step3">
+          <div class="question-card">
+            <h3 class="question" data-i18n="q_education">आपकी शिक्षा क्या है?</h3>
+            <div class="education-options">
+              <button class="option-btn" onclick="selectEducation('8th_pass')">
+                <span class="option-icon">📖</span>
+                <span data-i18n="edu_8th">8वीं पास</span>
+              </button>
+              <button class="option-btn" onclick="selectEducation('10th_pass')">
+                <span class="option-icon">📖</span>
+                <span data-i18n="edu_10th">10वीं पास</span>
+              </button>
+              <button class="option-btn" onclick="selectEducation('12th_pass')">
+                <span class="option-icon">📖</span>
+                <span data-i18n="edu_12th">12वीं पास</span>
+              </button>
+              <button class="option-btn" onclick="selectEducation('graduate')">
+                <span class="option-icon">🎓</span>
+                <span data-i18n="edu_graduate">स्नातक</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4: State -->
+        <div class="wizard-step" id="step4">
+          <div class="question-card">
+            <h3 class="question" data-i18n="q_state">आप किस राज्य से हैं?</h3>
+            <div class="state-options">
+              <button class="option-btn" onclick="selectState('Bihar')">बिहार</button>
+              <button class="option-btn" onclick="selectState('Karnataka')">कर्नाटक</button>
+              <button class="option-btn" onclick="selectState('Kerala')">केरल</button>
+              <button class="option-btn" onclick="selectState('West Bengal')">पश्चिम बंगाल</button>
+              <button class="option-btn" onclick="selectState('Assam')">असम</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results -->
+        <div class="wizard-step" id="stepResults">
+          <div id="eligibilityResults"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- APPLY WIZARD -->
+    <div id="applyScreen" class="screen">
+      <div class="screen-header">
+        <button class="back-btn" onclick="navigateTo('home')">← <span data-i18n="back">वापस</span></button>
+        <h2 data-i18n="apply_for_scheme">योजना के लिए आवेदन</h2>
+      </div>
+
+      <div class="wizard">
+        <div class="progress-bar">
+          <div class="progress-fill" id="applyProgress"></div>
+        </div>
+
+        <!-- Step 1: Select Scheme -->
+        <div class="wizard-step active" id="applyStep1">
+          <div class="question-card">
+            <h3 class="question" data-i18n="select_scheme">योजना चुनें</h3>
+            <div class="scheme-select" id="schemeSelect">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Personal Details -->
+        <div class="wizard-step" id="applyStep2">
+          <div class="question-card">
+            <h3 class="question" data-i18n="personal_details">व्यक्तिगत जानकारी</h3>
+            <div class="form-group">
+              <label data-i18n="full_name">पूरा नाम</label>
+              <input type="text" id="nameInput" class="large-input" placeholder="राम कुमार">
+            </div>
+            <div class="form-group">
+              <label data-i18n="phone_number">मोबाइल नंबर</label>
+              <input type="tel" id="phoneInput" class="large-input" placeholder="9876543210" maxlength="10">
+            </div>
+            <button class="btn-primary" onclick="applyNextStep(3)" data-i18n="next">आगे बढ़ें</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Consent -->
+        <div class="wizard-step" id="applyStep3">
+          <div class="question-card">
+            <h3 class="question" data-i18n="consent_title">सहमति</h3>
+            <div class="consent-box">
+              <p data-i18n="consent_text">मैं अपनी व्यक्तिगत जानकारी को इस आवेदन के लिए उपयोग करने की अनुमति देता/देती हूं। मेरी जानकारी सुरक्षित रहेगी।</p>
+              <label class="checkbox-label">
+                <input type="checkbox" id="consentCheck">
+                <span data-i18n="i_agree">मैं सहमत हूं</span>
+              </label>
+            </div>
+            <button class="btn-primary" onclick="submitApplication()" data-i18n="submit">आवेदन जमा करें</button>
+          </div>
+        </div>
+
+        <!-- Success -->
+        <div class="wizard-step" id="applySuccess">
+          <div id="applicationResult"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRACK SCREEN -->
+    <div id="trackScreen" class="screen">
+      <div class="screen-header">
+        <button class="back-btn" onclick="navigateTo('home')">← <span data-i18n="back">वापस</span></button>
+        <h2 data-i18n="track_application">आवेदन ट्रैक करें</h2>
+      </div>
+
+      <div class="track-container">
+        <div class="question-card">
+          <h3 class="question" data-i18n="enter_app_id">आवेदन नंबर डालें</h3>
+          <input type="text" id="trackInput" class="large-input" placeholder="APP-12345">
+          <button class="btn-primary" onclick="trackApplication()" data-i18n="track">ट्रैक करें</button>
+        </div>
+        <div id="trackResults"></div>
+      </div>
+    </div>
+
+    <!-- CRISIS SCREEN -->
+    <div id="crisisScreen" class="screen">
+      <div class="screen-header">
+        <button class="back-btn" onclick="navigateTo('home')">← <span data-i18n="back">वापस</span></button>
+        <h2 data-i18n="emergency_help">आपातकालीन सहायता</h2>
+      </div>
+
+      <div class="crisis-container">
+        <div class="crisis-alert">
+          <span class="crisis-icon">🚨</span>
+          <p data-i18n="crisis_message">आपातकालीन स्थिति में तुरंत सहायता</p>
+        </div>
+
+        <div class="crisis-actions">
+          <button class="crisis-btn" onclick="callEmergency()">
+            <span class="crisis-btn-icon">📞</span>
+            <span data-i18n="call_helpline">हेल्पलाइन कॉल करें</span>
+            <span class="crisis-number">1800-XXX-XXXX</span>
+          </button>
+
+          <button class="crisis-btn" onclick="findShelter()">
+            <span class="crisis-btn-icon">🏠</span>
+            <span data-i18n="find_shelter">नजदीकी शेल्टर खोजें</span>
+          </button>
+
+          <button class="crisis-btn" onclick="emergencyRelief()">
+            <span class="crisis-btn-icon">💰</span>
+            <span data-i18n="emergency_relief">आपातकालीन राहत</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VOICE MODAL -->
+    <div id="voiceModal" class="modal hidden">
+      <div class="modal-content">
+        <div class="voice-animation">
+          <div class="voice-pulse"></div>
+          <div class="voice-pulse"></div>
+          <div class="voice-pulse"></div>
+        </div>
+        <p class="voice-status" id="voiceStatus" data-i18n="listening">सुन रहे हैं...</p>
+        <p class="voice-transcript" id="voiceTranscript"></p>
+        <button class="btn-secondary" onclick="stopVoiceInput()" data-i18n="stop">रोकें</button>
+      </div>
+    </div>
+
+    <!-- LOADING OVERLAY -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+      <div class="spinner"></div>
+      <p data-i18n="please_wait">कृपया प्रतीक्षा करें...</p>
+    </div>
+
+  </div>
+
+  <script src="rural.js?v=2.0"></script>
+</body>
+</html>
